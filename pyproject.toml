@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "findjobs"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = ["Flask>=3.0,<4"]
+
+[project.scripts]
+findjobs = "findjobs.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["findjobs*"]
+
+[tool.setuptools.package-data]
+"findjobs.web" = ["templates/*.html"]

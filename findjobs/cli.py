@@ -1,0 +1,39 @@
+import argparse
+import sqlite3
+import sys
+from pathlib import Path
+
+from . import collector
+from .web import create_app
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="个人求职看板")
+    parser.add_argument("--db", type=Path, default=Path("data/findjobs.sqlite"))
+    commands = parser.add_subparsers(dest="command", required=True)
+    serve = commands.add_parser("serve", help="启动本地看板")
+    serve.add_argument("--port", type=int, default=5000)
+    collect = commands.add_parser("collect", help="采集本地结构化公告样本")
+    collect.add_argument("--fixture", type=Path, required=True)
+    args = parser.parse_args(argv)
+    database = args.db.resolve()
+    try:
+        if args.command == "serve":
+            create_app(database).run(host="127.0.0.1", port=args.port, debug=False)
+            return 0
+        result = collector.collect(database, args.fixture.resolve())
+    except collector.CollectionBusy:
+        print("已有采集任务正在运行。", file=sys.stderr)
+        return 2
+    except (OSError, RuntimeError, sqlite3.Error) as error:
+        print(f"无法启动：{error}", file=sys.stderr)
+        return 1
+    if result["status"] != "success":
+        print(f"采集失败：{result['error']}", file=sys.stderr)
+        return 1
+    print(f"采集成功，新增 {result['added']}，更新 {result['updated']}。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

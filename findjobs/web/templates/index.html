@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>求职看板</title>
+  <style>
+    body { max-width: 64rem; margin: 0 auto; padding: 2rem 1rem; color: #18312b; background: #f3f7f5; font: 1rem/1.6 system-ui, sans-serif; }
+    h1 { font-size: 2rem; margin: 0 0 1.5rem; }
+    h2 { font-size: 1.2rem; margin: 0 0 .75rem; }
+    section { background: #fff; border: 1px solid #d4e0da; border-radius: .75rem; padding: 1.25rem; margin: 1rem 0; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { padding: .65rem 0; overflow-wrap: anywhere; }
+    li + li { border-top: 1px solid #d4e0da; }
+    p { margin: .25rem 0; }
+    a { color: #145746; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>求职看板</h1>
+    <section aria-labelledby="jobs-heading">
+      <h2 id="jobs-heading">已收录岗位</h2>
+      {% if jobs %}
+      <ul>
+        {% for job in jobs %}
+        <li>
+          <strong>{{ job.title }}</strong>
+          <p>{{ job.organization }} · {{ job.location or "未公布" }}</p>
+          <a href="{{ job.source_url }}">查看公告</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>暂无岗位。运行采集命令导入公告样本后刷新页面。</p>
+      {% endif %}
+    </section>
+    <section aria-labelledby="runs-heading">
+      <h2 id="runs-heading">最近采集</h2>
+      {% set labels = {"success": "成功", "failed": "失败", "running": "运行中", "interrupted": "中断"} %}
+      {% if runs %}
+      <ul>
+        {% for run in runs %}
+        <li>
+          <strong>{{ labels.get(run.status, run.status) }}</strong>
+          <span>{{ run.started_at }}（UTC）</span>
+          <p>新增 {{ run.added }} · 更新 {{ run.updated }}</p>
+          {% if run.error %}<p>{{ run.error }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>暂无采集记录。</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

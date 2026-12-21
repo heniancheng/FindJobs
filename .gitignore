@@ -4,6 +4,14 @@
 !.env.example
 .aws/
 
+# Python development
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+/build/
+/dist/
+
 # Local project data and logs
 /data/
 /logs/

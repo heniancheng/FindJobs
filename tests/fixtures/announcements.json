@@ -1,0 +1,16 @@
+[
+  {
+    "source_id": "example-university-2026-admin",
+    "title": "行政助理",
+    "organization": "示例大学",
+    "location": "成都",
+    "source_url": "https://example.org/recruitment/2026"
+  },
+  {
+    "source_id": "example-university-2026-research",
+    "title": "科研助理",
+    "organization": "示例大学",
+    "location": "成都",
+    "source_url": "https://example.org/recruitment/2026"
+  }
+]

@@ -1,0 +1,49 @@
+"""SQLite storage for the local board."""
+import sqlite3
+from pathlib import Path
+
+
+def connect(db_path):
+    path = Path(db_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(str(path), timeout=5)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+
+def initialize(db_path):
+    connection = connect(db_path)
+    try:
+        connection.execute("PRAGMA journal_mode = WAL")
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version > 1:
+                raise RuntimeError("数据库版本高于应用支持的版本")
+            if version == 0:
+                connection.execute("""CREATE TABLE jobs (
+                    id INTEGER PRIMARY KEY, source_id TEXT NOT NULL UNIQUE,
+                    title TEXT NOT NULL, organization TEXT NOT NULL,
+                    location TEXT NOT NULL, source_url TEXT NOT NULL,
+                    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                )""")
+                connection.execute("""CREATE TABLE runs (
+                    id INTEGER PRIMARY KEY, started_at TEXT NOT NULL,
+                    finished_at TEXT, status TEXT NOT NULL,
+                    added INTEGER NOT NULL DEFAULT 0,
+                    updated INTEGER NOT NULL DEFAULT 0, error TEXT
+                )""")
+                connection.execute("PRAGMA user_version = 1")
+    finally:
+        connection.close()
+
+
+def read_board(db_path):
+    connection = connect(db_path)
+    try:
+        jobs = connection.execute("SELECT * FROM jobs ORDER BY id DESC").fetchall()
+        runs = connection.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 20").fetchall()
+        return jobs, runs
+    finally:
+        connection.close()
