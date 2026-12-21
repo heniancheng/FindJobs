@@ -6,7 +6,7 @@
 
 | ID | Title | Type | Priority | Status | Dependencies | Plan | Created | Updated | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T001 | 实现第一版个人求职看板 | Feature | P1 | In Progress | — | [详细实施计划](docs/plans/T001-personal-job-board.md) | 2026-12-21 | 2026-12-21 | 第一阶段本地闭环已验证，真实来源和后续功能待实施。 |
+| T001 | 实现第一版个人求职看板 | Feature | P1 | In Progress | — | [详细实施计划](docs/plans/T001-personal-job-board.md) | 2026-12-21 | 2026-12-21 | 已接入试点公开来源、公众号补录和附件字段出处。搜索覆盖及部分真实附件待核实，岗位归并待实施。 |
 
 ## 类型
 

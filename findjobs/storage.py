@@ -19,7 +19,7 @@ def initialize(db_path):
         with connection:
             connection.execute("BEGIN IMMEDIATE")
             version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version > 1:
+            if version > 2:
                 raise RuntimeError("数据库版本高于应用支持的版本")
             if version == 0:
                 connection.execute("""CREATE TABLE jobs (
@@ -35,6 +35,14 @@ def initialize(db_path):
                     updated INTEGER NOT NULL DEFAULT 0, error TEXT
                 )""")
                 connection.execute("PRAGMA user_version = 1")
+            if version < 2:
+                connection.execute("""CREATE TABLE source_articles (
+                    url TEXT PRIMARY KEY, title TEXT NOT NULL, organization TEXT NOT NULL,
+                    body TEXT NOT NULL, manual_body TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL, error TEXT, evidence TEXT NOT NULL,
+                    checked_at TEXT NOT NULL
+                )""")
+                connection.execute("PRAGMA user_version = 2")
     finally:
         connection.close()
 

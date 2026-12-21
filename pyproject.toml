@@ -6,7 +6,14 @@ build-backend = "setuptools.build_meta"
 name = "findjobs"
 version = "0.1.0"
 requires-python = ">=3.9"
-dependencies = ["Flask>=3.0,<4"]
+dependencies = [
+    "Flask>=3.0,<4",
+    "beautifulsoup4>=4.12,<5",
+    "certifi",
+    "openpyxl>=3.1,<4",
+    "pypdf>=5,<7",
+    "defusedxml>=0.7,<1",
+]
 
 [project.scripts]
 findjobs = "findjobs.cli:main"

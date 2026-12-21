@@ -3,7 +3,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import collector
+from . import collector, intake, sources
 from .web import create_app
 
 
@@ -15,17 +15,34 @@ def main(argv=None):
     serve.add_argument("--port", type=int, default=5000)
     collect = commands.add_parser("collect", help="采集本地结构化公告样本")
     collect.add_argument("--fixture", type=Path, required=True)
+    scan = commands.add_parser("scan", help="采集试点招聘栏目及搜索补充")
+    scan.add_argument("--keyword", default="")
+    scan.add_argument("--search", action="store_true", help="用公开搜索补充栏目结果")
+    article = commands.add_parser("article", help="采集招聘公告或公众号文章链接")
+    article.add_argument("url")
     args = parser.parse_args(argv)
     database = args.db.resolve()
     try:
         if args.command == "serve":
             create_app(database).run(host="127.0.0.1", port=args.port, debug=False)
             return 0
+        if args.command in {"scan", "article"}:
+            urls = ([args.url] if args.command == "article"
+                    else sources.discover(keyword=args.keyword, search=args.search))
+            if not urls:
+                print("没有找到公告。", file=sys.stderr)
+                return 1
+            pending = 0
+            for url in urls:
+                state = intake.collect_article(database, url)
+                pending += state == "pending"
+                print(f"{'待核实' if state == 'pending' else '已读取'} {url}")
+            return 1 if pending == len(urls) else 0
         result = collector.collect(database, args.fixture.resolve())
     except collector.CollectionBusy:
         print("已有采集任务正在运行。", file=sys.stderr)
         return 2
-    except (OSError, RuntimeError, sqlite3.Error) as error:
+    except (OSError, RuntimeError, ValueError, sqlite3.Error) as error:
         print(f"无法启动：{error}", file=sys.stderr)
         return 1
     if result["status"] != "success":

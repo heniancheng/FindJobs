@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>招聘来源</title>
+  <style>
+    body { max-width: 64rem; margin: auto; padding: 2rem 1rem; color: #18312b; background: #f3f7f5; font: 1rem/1.6 system-ui, sans-serif; }
+    section, article { background: #fff; border: 1px solid #d4e0da; border-radius: .75rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+    input[type=url], textarea { display: block; width: 100%; box-sizing: border-box; margin: .5rem 0; }
+    label { display: block; }
+    a { color: #145746; }
+    pre { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<main>
+  <a href="{{ url_for('index') }}">返回求职看板</a>
+  <h1>招聘来源</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <section>
+    <h2>采集公开文章</h2>
+    <form method="post">
+      <input type="hidden" name="token" value="{{ session.source_token }}">
+      <label>招聘公告或公众号文章链接
+        <input type="url" name="url" maxlength="2048" required>
+      </label>
+      <button name="action" value="article">采集文章</button>
+    </form>
+    <form method="post">
+      <input type="hidden" name="token" value="{{ session.source_token }}">
+      <label>公众号名称 <input type="text" name="name" maxlength="100" required></label>
+      <button name="action" value="search">查找公开文章</button>
+    </form>
+    {% if candidates %}
+    <p>请打开候选链接核对公众号名称，再采集对应的文章。</p>
+    <ul>
+      {% for url in candidates %}<li><a href="{{ url }}">{{ url }}</a></li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if search_url %}<p><a href="{{ search_url }}">在浏览器中查找公开文章</a></p>{% endif %}
+  </section>
+  <h2>已收录公告</h2>
+  {% if not articles %}<p>暂无已收录公告。</p>{% endif %}
+  {% for article in articles %}
+    <article>
+      <h3><a href="{{ article.url }}">{{ article.title or article.url }}</a></h3>
+      <p>{{ article.organization }} · {{ "待核实" if article.status == "pending" else "已读取" }}
+        {% if article.manual_body %} · 已补录正文{% endif %}</p>
+      {% if article.error %}<p>{{ article.error }}</p>{% endif %}
+      {% for warning in article.evidence.warnings %}
+        <p>待核实附件 · {{ warning.url }} · {{ warning.error }}</p>
+      {% endfor %}
+      {% if article.evidence.fields %}
+        <ul>
+          {% for field in article.evidence.fields %}
+            <li>{{ field.field }}：{{ field.value }} · <a href="{{ field.url }}">{{ field.kind }} · {{ field.locator }}</a></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      <details>
+        <summary>查看或补录正文</summary>
+        {% if article.body %}<pre>{{ article.body }}</pre>{% endif %}
+        <form method="post">
+          <input type="hidden" name="token" value="{{ session.source_token }}">
+          <input type="hidden" name="url" value="{{ article.url }}">
+          <label>补录正文
+            <textarea name="body" rows="5" maxlength="100000" required>{{ article.manual_body }}</textarea>
+          </label>
+          <button name="action" value="supplement">保存并提取字段</button>
+        </form>
+      </details>
+    </article>
+  {% endfor %}
+</main>
+</body>
+</html>

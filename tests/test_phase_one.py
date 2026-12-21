@@ -55,7 +55,7 @@ class PhaseOneTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
 
         with closing(sqlite3.connect(self.database)) as connection:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
             jobs = connection.execute("SELECT title FROM jobs").fetchall()
             self.assertEqual(len(jobs), 2)
             runs = connection.execute("SELECT status, added, updated FROM runs ORDER BY id").fetchall()
