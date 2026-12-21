@@ -1,0 +1,19 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.aws/
+
+# Local project data and logs
+/data/
+/logs/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+
+# Windows desktop files
+Thumbs.db
+Desktop.ini
