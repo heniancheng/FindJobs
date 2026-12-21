@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ detail.job.title }} · 求职看板</title>
+  <style>
+    body { max-width: 56rem; margin: 2rem auto; padding: 0 1rem; color: #18312b; background: #f3f7f5; font: 1rem/1.6 system-ui, sans-serif; overflow-wrap: anywhere; }
+    section { background: #fff; border: 1px solid #d4e0da; border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
+    dt { font-weight: bold; }
+    dd { margin: 0 0 .5rem; }
+    a { color: #145746; }
+  </style>
+</head>
+<body>
+<main>
+  <a href="{{ url_for('index') }}">返回求职看板</a>
+  <h1>{{ detail.job.title }}</h1>
+  <p>{{ detail.job.organization }} · {{ detail.job.location or "未公布" }}</p>
+  {% if detail.changes %}<p>报名信息已更新</p>{% endif %}
+  <section>
+    <h2>报名信息</h2>
+    <dl>
+    {% for name, value in detail.fields.items() %}
+      <dt>{{ name }}</dt>
+      {% set proof = detail.evidence.get(name) %}
+      <dd>{{ value }}{% if proof %} · <a href="{{ proof.url }}">{{ proof.kind }} · {{ proof.locator }}</a>{% endif %}</dd>
+    {% endfor %}
+    </dl>
+  </section>
+  <section>
+    <h2>公告来源</h2>
+    <ul>
+    {% for source in detail.sources %}
+      <li><a href="{{ source.url }}">{{ source.title or source.url }}</a></li>
+    {% else %}
+      <li><a href="{{ detail.job.source_url }}">查看公告</a></li>
+    {% endfor %}
+    </ul>
+  </section>
+  <section>
+    <h2>报名条件及截止时间变更</h2>
+    {% if detail.changes %}
+    <ul>
+      {% for change in detail.changes %}
+      <li>{{ change.field }}：{{ change.old_value }} → {{ change.new_value }}
+        · <a href="{{ change.source_url }}">变更来源</a> · {{ change.changed_at }}（UTC）</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>暂无变更记录。</p>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

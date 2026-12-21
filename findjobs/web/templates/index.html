@@ -19,21 +19,27 @@
 <body>
   <main>
     <h1>求职看板</h1>
-    <p><a href="{{ url_for('source_page') }}">招聘来源与正文补录</a></p>
+    <nav><a href="{{ url_for('intent_page') }}">求职意向</a> · <a href="{{ url_for('source_page') }}">招聘来源与正文补录</a></nav>
     <section aria-labelledby="jobs-heading">
       <h2 id="jobs-heading">已收录岗位</h2>
+      {% if profile_active %}
+        <p><a href="{{ url_for('index') }}">全部岗位</a> · <a href="{{ url_for('index', match='yes') }}">仅看匹配岗位</a></p>
+      {% endif %}
       {% if jobs %}
       <ul>
-        {% for job in jobs %}
+        {% for entry in jobs %}
+        {% set job = entry.job %}
         <li>
-          <strong>{{ job.title }}</strong>
+          <strong><a href="{{ url_for('job_detail', job_id=job.id) }}">{{ job.title }}</a></strong>
           <p>{{ job.organization }} · {{ job.location or "未公布" }}</p>
+          {% if profile_active %}<p>{{ entry.result }}{% if entry.reasons %} · {{ entry.reasons | join("、") }}{% endif %}</p>{% endif %}
           <a href="{{ job.source_url }}">查看公告</a>
         </li>
         {% endfor %}
       </ul>
       {% else %}
-      <p>暂无岗位。运行采集命令导入公告样本后刷新页面。</p>
+      {% if request.args.get('match') == 'yes' %}<p>暂无匹配岗位。</p>
+      {% else %}<p>暂无岗位。运行采集命令导入公告样本后刷新页面。</p>{% endif %}
       {% endif %}
     </section>
     <section aria-labelledby="runs-heading">

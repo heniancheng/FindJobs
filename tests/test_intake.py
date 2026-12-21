@@ -66,6 +66,10 @@ class SourceIntakeTest(unittest.TestCase):
 
     def test_schema_upgrade_keeps_existing_jobs(self):
         with closing(sqlite3.connect(self.db)) as connection, connection:
+            connection.execute("DROP TABLE job_origins")
+            connection.execute("DROP TABLE projected_jobs")
+            connection.execute("DROP TABLE job_changes")
+            connection.execute("DROP TABLE job_profile")
             connection.execute("DROP TABLE source_articles")
             connection.execute("PRAGMA user_version = 1")
             connection.execute(

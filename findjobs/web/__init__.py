@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 
 from flask import Flask, abort, redirect, render_template, request, session, url_for
 
-from .. import intake, sources, storage
+from .. import intake, intent, jobs, sources, storage
 from ..collector import CollectionBusy
 
 
@@ -20,10 +20,59 @@ def create_app(database):
         if request.host.split(":")[0] not in {"localhost", "127.0.0.1"}:
             abort(400)
 
+    def validate_form():
+        if not hmac.compare_digest(request.form.get("token", "").encode(),
+                                   session.get("source_token", "").encode()) or "source_token" not in session:
+            abort(403)
+
     @app.get("/")
     def index():
-        jobs, runs = storage.read_board(database)
-        return render_template("index.html", jobs=jobs, runs=runs)
+        rows, runs = storage.read_board(database)
+        _, criteria = intent.read(database)
+        fields = jobs.read_job_fields(database)
+        ranked = []
+        for row in rows:
+            result, score, reasons = intent.match(row, fields.get(row["id"], {}), criteria)
+            ranked.append({"job": row, "result": result, "score": score, "reasons": reasons})
+        order = {"匹配": 0, "待核实": 1, "不匹配": 2, "未设置": 0}
+        ranked.sort(key=lambda entry: (order[entry["result"]], -entry["score"]))
+        if request.args.get("match") == "yes":
+            ranked = [entry for entry in ranked if entry["result"] == "匹配"]
+        return render_template("index.html", jobs=ranked, runs=runs, profile_active=any(criteria.values()))
+
+    @app.get("/jobs/<int:job_id>")
+    def job_detail(job_id):
+        detail = jobs.read_details(database, job_id)
+        if detail is None:
+            abort(404)
+        return render_template("job.html", detail=detail)
+
+    @app.route("/intent", methods=["GET", "POST"])
+    def intent_page():
+        if "source_token" not in session:
+            session["source_token"] = secrets.token_urlsafe(32)
+        original, criteria = intent.read(database)
+        notice = error = None
+        if request.method == "POST":
+            validate_form()
+            original = request.form.get("original", "").strip()[:2001]
+            action = request.form.get("action")
+            try:
+                if len(original) > 2000:
+                    raise ValueError("求职意向最多 2000 字")
+                if action == "preview":
+                    criteria = intent.parse(original)
+                    notice = "请核对并修改识别结果，保存后才会用于匹配。"
+                elif action == "save":
+                    intent.save(database, original, request.form)
+                    return redirect(url_for("index"), code=303)
+                else:
+                    abort(400)
+            except ValueError as exc:
+                error = str(exc)
+        return render_template("intent.html", original=original, criteria=criteria,
+                               degrees=intent.DEGREES, notice=notice, error=error)
+
 
     @app.route("/sources", methods=["GET", "POST"])
     def source_page():
@@ -33,9 +82,7 @@ def create_app(database):
         error = None
         search_url = None
         if request.method == "POST":
-            if not hmac.compare_digest(request.form.get("token", "").encode(),
-                                       session["source_token"].encode()):
-                abort(403)
+            validate_form()
             action = request.form.get("action")
             try:
                 if action == "search":

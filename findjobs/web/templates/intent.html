@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>求职意向</title>
+  <style>
+    body { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; color: #18312b; background: #f3f7f5; font: 1rem/1.6 system-ui, sans-serif; }
+    label { display: block; margin-top: .75rem; }
+    input, textarea { width: 100%; box-sizing: border-box; }
+    button { margin-top: .75rem; }
+    a { color: #145746; }
+  </style>
+</head>
+<body>
+<main>
+  <a href="{{ url_for('index') }}">返回求职看板</a>
+  <h1>求职意向</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+  <form method="post">
+    <input type="hidden" name="token" value="{{ session.source_token }}">
+    <label>自然语言意向
+      <textarea name="original" rows="3" maxlength="2000"
+                placeholder="找成都的高校行政岗和科研助理岗，优先事业单位，硕士可报，排除销售">{{ original }}</textarea>
+    </label>
+    <button name="action" value="preview">预览识别结果</button>
+    <p>多个条件可用逗号分隔。单位类型用于排序。</p>
+    {% for key, label in [("locations", "意向地区"), ("keywords", "岗位关键词"),
+                          ("organization_types", "优先单位类型"), ("excluded", "排除关键词")] %}
+      <label>{{ label }} <input type="text" name="{{ key }}" value="{{ criteria[key] | join('，') }}"></label>
+    {% endfor %}
+    <label>你的学历
+      <select name="degree">
+        <option value="">未设置</option>
+        {% for degree in degrees %}
+          <option value="{{ degree }}"{% if criteria.degree == degree %} selected{% endif %}>{{ degree }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button name="action" value="save">保存匹配条件</button>
+  </form>
+</main>
+</body>
+</html>

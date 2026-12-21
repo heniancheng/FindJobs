@@ -3,7 +3,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import collector, intake, sources
+from . import collector, intake, jobs, sources
 from .web import create_app
 
 
@@ -20,11 +20,15 @@ def main(argv=None):
     scan.add_argument("--search", action="store_true", help="用公开搜索补充栏目结果")
     article = commands.add_parser("article", help="采集招聘公告或公众号文章链接")
     article.add_argument("url")
+    commands.add_parser("project", help="从已存公告补建尚未归并的岗位")
     args = parser.parse_args(argv)
     database = args.db.resolve()
     try:
         if args.command == "serve":
             create_app(database).run(host="127.0.0.1", port=args.port, debug=False)
+            return 0
+        if args.command == "project":
+            print(f"已处理 {jobs.rebuild(database)} 篇已存公告。")
             return 0
         if args.command in {"scan", "article"}:
             urls = ([args.url] if args.command == "article"

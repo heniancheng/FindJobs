@@ -5,7 +5,7 @@ from contextlib import closing
 from itertools import islice
 from urllib.parse import urlsplit
 
-from . import evidence, sources, storage
+from . import evidence, jobs, sources, storage
 from .collector import collection_lock, timestamp
 
 
@@ -43,6 +43,8 @@ def collect_article(database, url):
             except evidence.ATTACHMENT_ERRORS as error:
                 warnings.append({"url": attachment, "error": str(error)})
         status = "pending" if article["status"] == "pending" or warnings else "read"
+        fresh_fields = list(fields)
+        checked_at = timestamp()
         with closing(storage.connect(database)) as connection, connection:
             existing = connection.execute(
                 "SELECT evidence FROM source_articles WHERE url = ?", (url,)
@@ -63,8 +65,9 @@ def collect_article(database, url):
                       evidence = excluded.evidence, checked_at = excluded.checked_at""",
                 (url, article.get("title") or "", article.get("organization") or "", body,
                  status, article.get("error"), json.dumps({"fields": fields, "warnings": warnings},
-                                                          ensure_ascii=False), timestamp()),
+                                                          ensure_ascii=False), checked_at),
             )
+            jobs.project(connection, url, fresh_fields, checked_at)
     return status
 
 
@@ -79,3 +82,4 @@ def supplement(database, url, body):
         )
         if cursor.rowcount != 1:
             raise ValueError("请先采集文章链接，再补录正文")
+        jobs.project(connection, url, evidence.text_fields(body, url, "手工补录"), timestamp())
