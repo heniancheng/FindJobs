@@ -13,6 +13,16 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m findjobs.cli serve
 ```
 
+也可使用 Windows 启动脚本启动看板。脚本会使用项目的 `.venv`，默认端口为 5000，数据库位于项目的 `data/findjobs.sqlite`。
+
+```powershell
+.\start.ps1
+.\start.ps1 -Port 5001
+.\start.ps1 -Port 5001 -Database data/test.sqlite
+```
+
+数据库相对路径以项目根目录为准。按 `Ctrl+C` 停止服务。
+
 打开 [本地看板](http://127.0.0.1:5000/)，可查看已收录岗位和最近采集结果。采集命令可以在网页服务关闭时运行，也可以在另一个终端运行，之后刷新网页即可。
 
 两条命令默认使用当前目录下的 `data/findjobs.sqlite`。从不同目录启动或使用独立数据库时，在子命令前用 `--db` 指定同一个绝对路径。用 `serve --port 5001` 可切换端口。
