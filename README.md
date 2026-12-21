@@ -13,7 +13,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m findjobs.cli serve
 ```
 
-也可使用 Windows 启动脚本启动看板。脚本会使用项目的 `.venv`，默认端口为 5000，数据库位于项目的 `data/findjobs.sqlite`。
+Windows 启动脚本使用项目的 `.venv`，默认端口为 5000，数据库位于项目的 `data/findjobs.sqlite`。
 
 ```powershell
 .\start.ps1
@@ -21,7 +21,23 @@ python -m venv .venv
 .\start.ps1 -Port 5001 -Database data/test.sqlite
 ```
 
-数据库相对路径以项目根目录为准。按 `Ctrl+C` 停止服务。
+数据库相对路径以项目根目录为准。脚本确认首页可访问后显示网址。按任意键退出启动脚本，看板继续在后台运行。日志保存在 `data/service/<端口>.log`。
+
+如需按键后直接关闭启动窗口，可在项目根目录运行以下命令。脚本路径会自动解析。
+
+```powershell
+$startScript = (Resolve-Path -LiteralPath '.\start.ps1').Path
+Start-Process powershell.exe -ArgumentList ('-NoProfile -File "{0}" -Port 5001' -f $startScript)
+```
+
+在另一个 PowerShell 窗口关停看板。
+
+```powershell
+.\stop.ps1
+.\stop.ps1 -Port 5001
+```
+
+停止脚本只关停对应端口由启动脚本管理的看板。Windows 定时采集独立运行，关停看板后仍会执行。
 
 打开 [本地看板](http://127.0.0.1:5000/)，可查看已收录岗位和最近采集结果。采集命令可以在网页服务关闭时运行，也可以在另一个终端运行，之后刷新网页即可。
 

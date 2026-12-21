@@ -9,6 +9,7 @@
 | T001 | 实现第一版个人求职看板 | Feature | P1 | Done | — | [详细实施计划](docs/plans/T001-personal-job-board.md) | 2026-12-21 | 2026-12-21 | 看板、收藏、设置和 Windows 调度已实现。用户确认网页服务关闭后的定时采集成功，人工验收通过。 |
 | T002 | 接入宁波招考网关键词采集 | Enhancement | P1 | Done | T001 | [实施与验证](docs/plans/T002-nbzhaokao-keywords.md) | 2026-12-21 | 2026-12-21 | 验收库两轮手动采集成功，首轮新增 11、更新 4，重跑无变化。关闭网页服务后的 Windows 定时采集通过，用户确认验收通过。 |
 | T003 | 增加看板服务启动脚本 | Enhancement | P2 | Done | T001 | [实施与验证](docs/plans/T003-service-startup.md) | 2026-12-21 | 2026-12-21 | 22 项单元测试通过，用户确认人工验收通过。 |
+| T004 | 后台启动看板并提供独立关停脚本 | Enhancement | P2 | Done | T003 | [实施与验证](docs/plans/T004-service-lifecycle.md) | 2026-12-21 | 2026-12-21 | 按键退出后首页仍可访问，独立关停和重启已验证。22 项单元测试通过，用户确认验收通过。 |
 
 ## 类型
 

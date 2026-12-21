@@ -13,9 +13,15 @@ if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
 
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    & $python -m findjobs.cli --db $Database serve --port $Port
-    $serverExitCode = $LASTEXITCODE
+    & $python -m findjobs.service start --port $Port --database $Database
+    $result = $LASTEXITCODE
+    if ($result -eq 0) {
+        Write-Host '看板将在后台继续运行。按任意键退出启动脚本。'
+        if (-not [Console]::IsInputRedirected) {
+            $null = [Console]::ReadKey($true)
+        }
+    }
 } finally {
     Pop-Location
 }
-exit $serverExitCode
+exit $result
