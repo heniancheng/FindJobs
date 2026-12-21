@@ -6,7 +6,7 @@
 
 | ID | Title | Type | Priority | Status | Dependencies | Plan | Created | Updated | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T001 | 实现第一版个人求职看板 | Feature | P1 | Planning | — | [第一版产品计划](PLAN.md) | 2026-12-21 | 2026-12-21 | 已有产品计划。待细化首批招聘来源、岗位去重规则和技术实施方案。 |
+| T001 | 实现第一版个人求职看板 | Feature | P1 | Ready | — | [详细实施计划](docs/plans/T001-personal-job-board.md) | 2026-12-21 | 2026-12-21 | 用户已确认实施计划，等待实施授权。首批真实来源和样本待确认。 |
 
 ## 类型
 
