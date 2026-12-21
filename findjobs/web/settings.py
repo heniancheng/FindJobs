@@ -5,7 +5,7 @@ from datetime import datetime
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
 
-from .. import collection, scheduler, sources
+from .. import collection, nbzhaokao, scheduler, sources
 
 
 def local_time(value):
@@ -26,7 +26,9 @@ def register_settings(app, database, validate_form):
             try:
                 if action == "sources":
                     collection.save_sources(database, request.form.getlist("listings"),
-                                            request.form.get("articles", ""))
+                                            request.form.get("articles", ""),
+                                            request.form.get("ningbo_enabled") == "yes",
+                                            request.form.get("ningbo_keywords", ""))
                     flash("已保存采集来源")
                 elif action == "save":
                     if not any(row["enabled"] for row in collection.configured_sources(database)):
@@ -63,6 +65,7 @@ def register_settings(app, database, validate_form):
             hours=interval[2:-1] if interval.startswith("PT") and interval[2:-1].isdigit()
             and interval.endswith("H") else "4",
             listings=sources.LISTINGS, enabled={row["source"] for row in configured if row["enabled"]},
+            ningbo_root=nbzhaokao.ROOT, ningbo_keywords=collection.ningbo_keywords(database),
             articles="\n".join(row["source"] for row in configured if row["kind"] == "article"),
             latest=latest, success=success, history=history, local_time=local_time,
             statuses={"running": "进行中", "success": "成功", "failed": "失败", "partial": "部分成功"},

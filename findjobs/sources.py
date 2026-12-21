@@ -1,6 +1,7 @@
 """Public recruitment discovery and article reading."""
 import http.client
 import ipaddress
+import json
 import socket
 import ssl
 from urllib.parse import quote, urlencode, urljoin, urlsplit, urlunsplit
@@ -55,8 +56,13 @@ class PublicConnection(http.client.HTTPSConnection):
         raise last_error or OSError("连接失败")
 
 
-def fetch(url, allowed_hosts, max_bytes=2_000_000):
+def fetch(url, allowed_hosts, max_bytes=2_000_000, *, json_body=None):
     """Fetch only explicitly allowed public hosts, validating each redirect."""
+    headers = {"User-Agent": "FindJobs/0.1", "Accept-Encoding": "identity"}
+    body = None
+    if json_body is not None:
+        body = json.dumps(json_body).encode("utf-8")
+        headers.update({"Content-Type": "application/json", "jsonType": "jsonType"})
     for _ in range(5):
         url = validate_url(url, allowed_hosts)
         parts = urlsplit(url)
@@ -66,10 +72,12 @@ def fetch(url, allowed_hosts, max_bytes=2_000_000):
         connection.secure = secure
         try:
             path = urlunsplit(("", "", parts.path, parts.query, ""))
-            connection.request("GET", quote(path, safe="/%?=&:+,;@!$'()*~-._"),
-                               headers={"User-Agent": "FindJobs/0.1", "Accept-Encoding": "identity"})
+            connection.request("POST" if body is not None else "GET",
+                               quote(path, safe="/%?=&:+,;@!$'()*~-._"), body=body, headers=headers)
             response = connection.getresponse()
             if response.status in (301, 302, 303, 307, 308):
+                if body is not None:
+                    raise OSError("来源搜索接口返回了重定向")
                 location = response.getheader("Location")
                 if not location:
                     raise ValueError("重定向缺少目标")
@@ -158,6 +166,10 @@ def discover(keyword="", search=False):
 
 
 def validate_article_url(url):
+    from . import nbzhaokao
+
+    if urlsplit(url).hostname == nbzhaokao.HOST:
+        return nbzhaokao.article_url(url)
     return validate_url(url, WECHAT_HOSTS | ARTICLE_HOSTS)
 
 
@@ -166,7 +178,11 @@ def wechat_search(name):
 
 
 def read_article(url):
+    from . import nbzhaokao
+
     url = validate_article_url(url)
+    if urlsplit(url).hostname == nbzhaokao.HOST:
+        return nbzhaokao.read_article(url)
     return read_page(url, WECHAT_HOSTS | ARTICLE_HOSTS)
 
 

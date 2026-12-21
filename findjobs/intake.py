@@ -5,7 +5,7 @@ from contextlib import closing
 from itertools import islice
 from urllib.parse import urlsplit
 
-from . import evidence, jobs, sources, storage
+from . import evidence, jobs, nbzhaokao, sources, storage
 from .collector import collection_lock, timestamp
 
 
@@ -33,11 +33,13 @@ def collect_article(database, url):
     return status
 
 
-def read_and_store_article(database, url):
+def read_and_store_article(database, url, *, keywords=None):
     """Read and project an article while the caller holds the collection lock."""
     article = sources.read_article(url)
     body = article.get("body") or ""
-    fields = evidence.text_fields(body, url)
+    ningbo = article.get("ningbo")
+    fields = (nbzhaokao.extracted_fields(article, url, keywords) if ningbo
+              else evidence.text_fields(body, url))
     warnings = []
     for attachment in islice(dict.fromkeys(article.get("attachments", [])), 5):
         try:
@@ -73,7 +75,10 @@ def read_and_store_article(database, url):
              status, article.get("error"), json.dumps({"fields": fields, "warnings": warnings},
                                                       ensure_ascii=False), checked_at),
         )
-        added, updated = jobs.project(connection, url, fresh_fields, checked_at)
+        added, updated = jobs.project(
+            connection, url, fresh_fields, checked_at,
+            source_alias=ningbo.get("url") if ningbo else None,
+        )
     errors = [warning["error"] for warning in warnings]
     if article.get("error"):
         errors.insert(0, article["error"])

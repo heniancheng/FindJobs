@@ -68,6 +68,7 @@ class SourceIntakeTest(unittest.TestCase):
         with closing(sqlite3.connect(self.db)) as connection, connection:
             connection.execute("DROP TABLE favorites")
             connection.execute("DROP TABLE run_sources")
+            connection.execute("DROP TABLE collection_keywords")
             connection.execute("DROP TABLE collection_sources")
             connection.execute("ALTER TABLE runs DROP COLUMN trigger")
             connection.execute("DROP TABLE job_origins")

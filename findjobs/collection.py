@@ -1,7 +1,8 @@
 """Run configured public sources independently of the web server."""
+import re
 from contextlib import closing
 
-from . import intake, sources, storage
+from . import intake, nbzhaokao, sources, storage
 from .collector import collection_lock, timestamp
 
 
@@ -12,7 +13,22 @@ def configured_sources(database):
         ).fetchall()
 
 
-def save_sources(database, listings, articles):
+def parse_keywords(value):
+    keywords = list(dict.fromkeys(part.strip() for part in re.split(r"[,，、\n]+", value) if part.strip()))
+    if not keywords or len(keywords) > 10 or any(len(word) > 40 for word in keywords):
+        raise ValueError("请输入 1 至 10 个关键词，每个最多 40 字")
+    return keywords
+
+
+def ningbo_keywords(database):
+    with closing(storage.connect(database)) as connection:
+        row = connection.execute(
+            "SELECT keywords FROM collection_keywords WHERE source = ?", (nbzhaokao.ROOT,)
+        ).fetchone()
+    return row["keywords"] if row else "AI 应用、大模型"
+
+
+def save_sources(database, listings, articles, ningbo_enabled=False, ningbo_keywords=""):
     enabled = set(listings)
     if enabled.difference(sources.LISTINGS):
         raise ValueError("存在不支持的招聘栏目")
@@ -22,13 +38,18 @@ def save_sources(database, listings, articles):
             urls.add(sources.validate_article_url(line.strip()))
     if len(urls) > 10:
         raise ValueError("最多配置 10 条公告或公众号文章链接")
+    keywords = parse_keywords(ningbo_keywords) if ningbo_enabled else []
     with closing(storage.connect(database)) as connection, connection:
         connection.execute("DELETE FROM collection_sources")
         connection.executemany(
             "INSERT INTO collection_sources(source, kind, enabled) VALUES (?, ?, ?)",
             [(url, "listing", int(url in enabled)) for url in sources.LISTINGS]
-            + [(url, "article", 1) for url in sorted(urls)],
+            + [(url, "article", 1) for url in sorted(urls)]
+            + ([(nbzhaokao.ROOT, "nbzhaokao", 1)] if ningbo_enabled else []),
         )
+        if ningbo_enabled:
+            connection.execute("INSERT INTO collection_keywords(source, keywords) VALUES (?, ?)",
+                               (nbzhaokao.ROOT, "、".join(keywords)))
 
 
 def history(database):
@@ -57,7 +78,11 @@ def collect(database, trigger):
     storage.initialize(database)
     with collection_lock(database), closing(storage.connect(database)) as connection:
         configured = configured_sources(database)
-        active = [row for row in configured if row["enabled"]]
+        active = sorted((row for row in configured if row["enabled"]),
+                        key=lambda row: row["kind"] != "nbzhaokao")
+        keywords = parse_keywords(ningbo_keywords(database)) if any(
+            row["kind"] == "nbzhaokao" for row in active
+        ) else []
         with connection:
             connection.execute(
                 "UPDATE runs SET status = 'failed', finished_at = ?, error = ? WHERE status = 'running'",
@@ -74,11 +99,19 @@ def collect(database, trigger):
             added, updated, errors = set(), set(), []
             succeeded = 0
             try:
-                links = sources.listing_links(url)[:5] if row["kind"] == "listing" else [url]
+                if row["kind"] == "nbzhaokao":
+                    links = nbzhaokao.discover(keywords)
+                elif row["kind"] == "listing":
+                    links = sources.listing_links(url)[:5]
+                else:
+                    links = [url]
                 for link in links:
                     if link not in cached:
                         try:
-                            cached[link] = intake.read_and_store_article(database, link)
+                            if row["kind"] == "nbzhaokao":
+                                cached[link] = intake.read_and_store_article(database, link, keywords=keywords)
+                            else:
+                                cached[link] = intake.read_and_store_article(database, link)
                         except (OSError, ValueError) as exc:
                             cached[link] = "failed", set(), set(), str(exc)
                     status, new, changed, error = cached[link]

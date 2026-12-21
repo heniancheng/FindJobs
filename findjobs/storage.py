@@ -19,7 +19,7 @@ def initialize(db_path):
         with connection:
             connection.execute("BEGIN IMMEDIATE")
             version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version > 4:
+            if version > 5:
                 raise RuntimeError("数据库版本高于应用支持的版本")
             if version == 0:
                 connection.execute("""CREATE TABLE jobs (
@@ -79,6 +79,12 @@ def initialize(db_path):
                     enabled INTEGER NOT NULL DEFAULT 1
                 )""")
                 connection.execute("PRAGMA user_version = 4")
+            if version < 5:
+                connection.execute("""CREATE TABLE collection_keywords (
+                    source TEXT PRIMARY KEY REFERENCES collection_sources(source) ON DELETE CASCADE,
+                    keywords TEXT NOT NULL
+                )""")
+                connection.execute("PRAGMA user_version = 5")
     finally:
         connection.close()
 

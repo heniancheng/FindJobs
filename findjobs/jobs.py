@@ -75,7 +75,7 @@ def row_identity(prefix, values):
     return prefix + "|" + json.dumps([normalized(values.get(key, "")) for key in keys], ensure_ascii=False)
 
 
-def project(connection, article_url, fields, checked_at):
+def project(connection, article_url, fields, checked_at, *, source_alias=None):
     """Apply one article inside the caller's transaction."""
     added_ids, updated_ids = set(), set()
     if fields and all(entry["kind"] == "手工补录" for entry in fields) and not any(
@@ -135,6 +135,17 @@ def project(connection, article_url, fields, checked_at):
                         if normalized(json.loads(candidate["fields"]).get("岗位名称", "")) == normalized(title)]
             if len(matching) == 1:
                 origin = matching[0]
+        if not origin and source_alias:
+            candidates = connection.execute(
+                "SELECT DISTINCT p.job_id, p.identity, p.fields FROM projected_jobs p"
+                " JOIN job_origins o ON o.job_id = p.job_id WHERE o.article_url IN (?, ?)",
+                (article_url, source_alias),
+            ).fetchall()
+            matched_titles = [candidate for candidate in candidates if normalized(
+                json.loads(candidate["fields"]).get("岗位名称", "")
+            ) == normalized(title)]
+            if len(matched_titles) == 1:
+                origin = matched_titles[0]
         if origin and identity and origin["identity"] and origin["identity"] != identity:
             origin = None
         matched = connection.execute(

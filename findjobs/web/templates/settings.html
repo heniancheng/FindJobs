@@ -22,6 +22,9 @@
   <form method="post">
     <input type="hidden" name="token" value="{{ session.source_token }}">
     {% for listing in listings %}<label><input type="checkbox" name="listings" value="{{ listing }}" {% if listing in enabled %}checked{% endif %}> {{ listing }}</label>{% endfor %}
+    <label><input type="checkbox" name="ningbo_enabled" value="yes" {% if ningbo_root in enabled %}checked{% endif %}> 宁波招考网</label>
+    <label for="ningbo_keywords">宁波招考网关键词（用逗号或换行分隔，最多 10 个）</label>
+    <textarea id="ningbo_keywords" name="ningbo_keywords" rows="2">{{ ningbo_keywords }}</textarea>
     <label for="articles">公告或公开公众号文章链接（每行一条，最多 10 条）</label>
     <textarea id="articles" name="articles" rows="4">{{ articles }}</textarea>
     <button name="action" value="sources">保存采集来源</button>
