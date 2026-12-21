@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>设置 · 求职看板</title>
+  <style>
+    body { font: 1rem/1.6 system-ui, sans-serif; background: #f7f8fa; color: #1a2535; max-width: 900px; margin: 2rem auto; padding: 0 1rem }
+    section { background: white; border: 1px solid #d7dce4; border-radius: 10px; margin: 1rem 0; padding: 1.2rem }
+    h2 { margin-top: 0 } label { display: block; margin: .35rem 0 } input, textarea, select, button { font: inherit }
+    textarea { width: 100%; box-sizing: border-box } button { margin: .5rem 0; cursor: pointer }
+    .error { color: #9b2525 } pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere }
+    li { overflow-wrap: anywhere } a { color: #1956a1 } nav a { margin-right: 1rem }
+  </style>
+</head>
+<body>
+<nav><a href="{{ url_for('index') }}">岗位看板</a><a href="{{ url_for('intent_page') }}">求职意向</a><a href="{{ url_for('source_page') }}">招聘来源与正文补录</a></nav>
+<h1>设置</h1>
+{% for category, message in get_flashed_messages(with_categories=true) %}<p class="{{ category }}" role="status">{{ message }}</p>{% endfor %}
+<section>
+  <h2>采集来源</h2>
+  <form method="post">
+    <input type="hidden" name="token" value="{{ session.source_token }}">
+    {% for listing in listings %}<label><input type="checkbox" name="listings" value="{{ listing }}" {% if listing in enabled %}checked{% endif %}> {{ listing }}</label>{% endfor %}
+    <label for="articles">公告或公开公众号文章链接（每行一条，最多 10 条）</label>
+    <textarea id="articles" name="articles" rows="4">{{ articles }}</textarea>
+    <button name="action" value="sources">保存采集来源</button>
+  </form>
+</section>
+<section>
+  <h2>Windows 计划任务</h2>
+  {% if scheduler_error %}<p class="error">读取计划失败。{{ scheduler_error }}</p>
+  {% elif plan %}<p>{{ '已启用' if plan.enabled else '已停用' }}{% if plan.next %} · 下次运行 {{ plan.next }}{% endif %}</p>
+  {% else %}<p>尚未登记计划任务</p>{% endif %}
+  <p>使用当前 Windows 用户运行。保持登录即可在关闭网页和网页服务后采集。</p>
+  <form method="post">
+    <input type="hidden" name="token" value="{{ session.source_token }}">
+    <label><input type="radio" name="mode" value="daily" {% if plan.type != 1 %}checked{% endif %}> 每天执行</label>
+    <label>本地时间 <input type="time" name="time" value="{{ daily_time }}"></label>
+    <label><input type="radio" name="mode" value="interval" {% if plan.type == 1 %}checked{% endif %}> 按间隔执行</label>
+    <label>间隔小时数 <input type="number" name="hours" min="1" max="24" value="{{ hours }}"></label>
+    <button name="action" value="save">登记或更新计划</button>
+    <button name="action" value="disable" formnovalidate>停用计划</button>
+    <button name="action" value="run" formnovalidate>立即采集</button>
+  </form>
+</section>
+<section>
+  <h2>运行状态</h2>
+  {% if latest %}
+  <p>最近一次尝试 {{ local_time(latest.started_at) }} · {{ '定时' if latest.trigger == 'scheduled' else '手动' }} · {{ statuses[latest.status] }} · 新增 {{ latest.added }}，更新 {{ latest.updated }}{% if latest.error %} · {{ latest.error }}{% endif %}</p>
+  {% endif %}
+  <p>最近一次全量成功 {{ local_time(success) }}</p>
+  <ul>
+    {% for item in history %}
+    <li>
+      <a href="{{ item.source }}">{{ item.source }}</a>
+      · {{ statuses[item.status] }} · 新增 {{ item.added }}，更新 {{ item.updated }}
+      <div>最近尝试 {{ local_time(item.started_at) }} · 最近成功 {{ local_time(item.last_success) }}</div>
+      {% if item.error %}<pre>{{ item.error }}</pre>{% endif %}
+    </li>
+    {% else %}<li>暂无来源运行记录</li>{% endfor %}
+  </ul>
+</section>
+</body>
+</html>

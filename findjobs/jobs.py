@@ -77,6 +77,7 @@ def row_identity(prefix, values):
 
 def project(connection, article_url, fields, checked_at):
     """Apply one article inside the caller's transaction."""
+    added_ids, updated_ids = set(), set()
     if fields and all(entry["kind"] == "手工补录" for entry in fields) and not any(
         entry["field"] == "岗位名称" for entry in fields
     ):
@@ -152,6 +153,7 @@ def project(connection, article_url, fields, checked_at):
                  article_url, checked_at, checked_at),
             )
             job_id = cursor.lastrowid
+            added_ids.add(job_id)
         stored = connection.execute(
             "SELECT * FROM projected_jobs WHERE job_id = ?", (job_id,)
         ).fetchone()
@@ -189,6 +191,8 @@ def project(connection, article_url, fields, checked_at):
                     "INSERT INTO job_changes (job_id, field, old_value, new_value, source_url, changed_at)"
                     " VALUES (?, ?, ?, ?, ?, ?)", (job_id, field, prior, value, article_url, checked_at),
                 )
+            if job_id not in added_ids and normalized(prior or "") != normalized(value):
+                updated_ids.add(job_id)
             previous[field] = value
             provenance[field] = {**entry, "article_url": article_url}
         connection.execute(
@@ -205,6 +209,7 @@ def project(connection, article_url, fields, checked_at):
             " ON CONFLICT(article_url, row_key) DO UPDATE SET job_id = excluded.job_id",
             (article_url, row_key, job_id),
         )
+    return added_ids, updated_ids - added_ids
 
 
 def read_job_fields(database):
@@ -240,7 +245,7 @@ def read_details(database, job_id):
             "SELECT * FROM projected_jobs WHERE job_id = ?", (job_id,)
         ).fetchone()
         sources = connection.execute(
-            "SELECT DISTINCT a.url, a.title FROM source_articles a JOIN job_origins o"
+            "SELECT DISTINCT a.url, a.title, a.status, a.checked_at FROM source_articles a JOIN job_origins o"
             " ON a.url = o.article_url WHERE o.job_id = ? ORDER BY a.url", (job_id,)
         ).fetchall()
         changes = connection.execute(
@@ -248,4 +253,5 @@ def read_details(database, job_id):
         ).fetchall()
     return {"job": dict(job), "fields": json.loads(projected["fields"]) if projected else {},
             "evidence": json.loads(projected["evidence"]) if projected else {},
-            "sources": [dict(row) for row in sources], "changes": [dict(row) for row in changes]}
+            "sources": [dict(row) for row in sources], "changes": [dict(row) for row in changes],
+            "missing": "待核实" if any(row["status"] == "pending" for row in sources) else "未公布"}

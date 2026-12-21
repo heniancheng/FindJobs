@@ -109,29 +109,34 @@ def search_links(query, hosts):
     return result
 
 
+def listing_links(listing, keyword=""):
+    if listing not in LISTINGS:
+        raise ValueError("不支持的招聘栏目")
+    host = urlsplit(listing).hostname
+    soup = BeautifulSoup(fetch(listing, {host}), "html.parser")
+    found = []
+    for link in soup.select("a[href]"):
+        title = link.get_text(" ", strip=True)
+        if "招聘" not in title or (keyword and keyword not in title):
+            continue
+        try:
+            target = validate_url(urljoin(listing, link["href"]), ARTICLE_HOSTS)
+        except ValueError:
+            continue
+        if ("/info/" in urlsplit(target).path or "/scedu/" in urlsplit(target).path) and target not in found:
+            found.append(target)
+    return found
+
+
 def discover(keyword="", search=False):
     result = []
     listings = []
     failures = []
     for listing in LISTINGS:
-        found = []
-        host = urlsplit(listing).hostname
         try:
-            soup = BeautifulSoup(fetch(listing, {host}), "html.parser")
+            listings.append(listing_links(listing, keyword))
         except (OSError, ValueError) as error:
             failures.append(error)
-            continue
-        for link in soup.select("a[href]"):
-            title = link.get_text(" ", strip=True)
-            if "招聘" not in title or (keyword and keyword not in title):
-                continue
-            try:
-                target = validate_url(urljoin(listing, link["href"]), ARTICLE_HOSTS)
-            except ValueError:
-                continue
-            if ("/info/" in urlsplit(target).path or "/scedu/" in urlsplit(target).path) and target not in found:
-                found.append(target)
-        listings.append(found)
     for index in range(max((len(items) for items in listings), default=0)):
         for items in listings:
             if index < len(items) and items[index] not in result:

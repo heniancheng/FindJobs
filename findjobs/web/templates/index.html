@@ -5,61 +5,94 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>求职看板</title>
   <style>
-    body { max-width: 64rem; margin: 0 auto; padding: 2rem 1rem; color: #18312b; background: #f3f7f5; font: 1rem/1.6 system-ui, sans-serif; }
-    h1 { font-size: 2rem; margin: 0 0 1.5rem; }
-    h2 { font-size: 1.2rem; margin: 0 0 .75rem; }
-    section { background: #fff; border: 1px solid #d4e0da; border-radius: .75rem; padding: 1.25rem; margin: 1rem 0; }
+    body { max-width: 68rem; margin: 0 auto; padding: 2rem 1rem; color: #18312b; background: #f3f7f5; font: 1rem/1.6 system-ui, sans-serif; }
+    section { background: white; border: 1px solid #d4e0da; border-radius: .75rem; padding: 1.25rem; margin: 1rem 0; }
+    h1, h2 { margin: 0 0 .75rem; }
+    h2 { font-size: 1.2rem; }
     ul { list-style: none; padding: 0; margin: 0; }
     li { padding: .65rem 0; overflow-wrap: anywhere; }
     li + li { border-top: 1px solid #d4e0da; }
     p { margin: .25rem 0; }
     a { color: #145746; }
+    .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
+    .groups section { margin: 1rem 0; }
+    .filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin: 1rem 0; }
+    label { display: grid; gap: .2rem; }
+    input, button { font: inherit; padding: .3rem .55rem; }
+    button { cursor: pointer; }
+    .favorite { display: inline; margin-left: .5rem; }
   </style>
 </head>
 <body>
-  <main>
-    <h1>求职看板</h1>
-    <nav><a href="{{ url_for('intent_page') }}">求职意向</a> · <a href="{{ url_for('source_page') }}">招聘来源与正文补录</a></nav>
-    <section aria-labelledby="jobs-heading">
-      <h2 id="jobs-heading">已收录岗位</h2>
-      {% if profile_active %}
-        <p><a href="{{ url_for('index') }}">全部岗位</a> · <a href="{{ url_for('index', match='yes') }}">仅看匹配岗位</a></p>
-      {% endif %}
-      {% if jobs %}
-      <ul>
-        {% for entry in jobs %}
-        {% set job = entry.job %}
-        <li>
-          <strong><a href="{{ url_for('job_detail', job_id=job.id) }}">{{ job.title }}</a></strong>
-          <p>{{ job.organization }} · {{ job.location or "未公布" }}</p>
-          {% if profile_active %}<p>{{ entry.result }}{% if entry.reasons %} · {{ entry.reasons | join("、") }}{% endif %}</p>{% endif %}
+<main>
+  <h1>求职看板</h1>
+  <nav><a href="{{ url_for('intent_page') }}">求职意向</a> · <a href="{{ url_for('source_page') }}">招聘来源与正文补录</a> · <a href="{{ url_for('settings_page') }}">设置与采集</a></nav>
+  {% macro job_list(entries) %}
+    <ul>
+    {% for entry in entries %}
+      {% set job = entry.job %}
+      <li>
+        <strong><a href="{{ url_for('job_detail', job_id=job.id) }}">{{ job.title }}</a></strong>
+        {% if entry.changed %}<span>已更新</span>{% endif %}
+        <form class="favorite" method="post" action="{{ url_for('favorite_job', job_id=job.id) }}">
+          <input type="hidden" name="token" value="{{ session.source_token }}">
+          <button name="action" value="{{ 'remove' if entry.favorite else 'add' }}">{{ '取消收藏' if entry.favorite else '收藏' }}</button>
+        </form>
+        <p>{{ job.organization or '未公布' }} · {{ job.location or '未公布' }} · 截止 {{ entry.fields.get('报名截止时间', '未公布') }}</p>
+        {% if job.source_url.startswith('https://') or job.source_url.startswith('http://') %}
           <a href="{{ job.source_url }}">查看公告</a>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      {% if request.args.get('match') == 'yes' %}<p>暂无匹配岗位。</p>
-      {% else %}<p>暂无岗位。运行采集命令导入公告样本后刷新页面。</p>{% endif %}
-      {% endif %}
+        {% endif %}
+        {% if profile_active %}<p>{{ entry.result }}{% if entry.reasons %} · {{ entry.reasons | join('、') }}{% endif %}</p>{% endif %}
+      </li>
+    {% else %}
+      <li>暂无岗位。</li>
+    {% endfor %}
+    </ul>
+  {% endmacro %}
+  <div class="groups">
+    {% for title, key in [('新增', 'new'), ('即将截止', 'closing'), ('收藏', 'favorite')] %}
+    <section>
+      <h2>{{ title }}</h2>
+      {{ job_list(jobs | selectattr(key) | list) }}
     </section>
-    <section aria-labelledby="runs-heading">
-      <h2 id="runs-heading">最近采集</h2>
-      {% set labels = {"success": "成功", "failed": "失败", "running": "运行中", "interrupted": "中断"} %}
-      {% if runs %}
-      <ul>
-        {% for run in runs %}
-        <li>
-          <strong>{{ labels.get(run.status, run.status) }}</strong>
-          <span>{{ run.started_at }}（UTC）</span>
-          <p>新增 {{ run.added }} · 更新 {{ run.updated }}</p>
-          {% if run.error %}<p>{{ run.error }}</p>{% endif %}
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <p>暂无采集记录。</p>
-      {% endif %}
-    </section>
-  </main>
+    {% endfor %}
+  </div>
+  <section>
+    <h2>已收录岗位</h2>
+    <form class="filters" method="get">
+      <label>地区<input name="location" value="{{ request.args.get('location', '') }}"></label>
+      <label>单位类型<input name="organization_type" value="{{ request.args.get('organization_type', '') }}"></label>
+      <label>学历<input name="degree" value="{{ request.args.get('degree', '') }}"></label>
+      <label>截止起始<input type="date" name="deadline_from" value="{{ request.args.get('deadline_from', '') }}"></label>
+      <label>截止结束<input type="date" name="deadline_to" value="{{ request.args.get('deadline_to', '') }}"></label>
+      {% if profile_active %}<label>仅看匹配<input type="checkbox" name="match" value="yes" {% if request.args.get('match') == 'yes' %}checked{% endif %}></label>{% endif %}
+      <button>筛选</button><a href="{{ url_for('index') }}">清除筛选</a>
+    </form>
+    {{ job_list(jobs) }}
+  </section>
+  <section>
+    <h2>最近采集</h2>
+    {% set labels = {'success': '成功', 'failed': '失败', 'running': '运行中', 'interrupted': '中断', 'partial': '部分成功'} %}
+    <ul>
+    {% for run in runs %}
+      <li>
+        <strong>{{ labels.get(run.status, run.status) }}</strong> · {{ '定时' if run.trigger == 'scheduled' else '手动' }} · {{ run.started_at | local_time }}
+        <p>新增 {{ run.added }} · 更新 {{ run.updated }}</p>
+        {% if run.error %}<p>{{ run.error }}</p>{% endif %}
+        {% if run_sources.get(run.id) %}
+        <details><summary>来源运行记录</summary>
+          <ul>{% for source in run_sources[run.id] %}
+            <li>{{ source.source }} · {{ labels.get(source.status, source.status) }} · 新增 {{ source.added }} · 更新 {{ source.updated }}
+              {% if source.error %}<p>{{ source.error }}</p>{% endif %}</li>
+          {% endfor %}</ul>
+        </details>
+        {% endif %}
+      </li>
+    {% else %}
+      <li>暂无采集记录。</li>
+    {% endfor %}
+    </ul>
+  </section>
+</main>
 </body>
 </html>

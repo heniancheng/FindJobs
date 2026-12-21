@@ -19,7 +19,7 @@ def initialize(db_path):
         with connection:
             connection.execute("BEGIN IMMEDIATE")
             version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version > 3:
+            if version > 4:
                 raise RuntimeError("数据库版本高于应用支持的版本")
             if version == 0:
                 connection.execute("""CREATE TABLE jobs (
@@ -62,6 +62,23 @@ def initialize(db_path):
                     id INTEGER PRIMARY KEY CHECK (id = 1), original TEXT NOT NULL, criteria TEXT NOT NULL
                 )""")
                 connection.execute("PRAGMA user_version = 3")
+            if version < 4:
+                connection.execute("""CREATE TABLE favorites (
+                    job_id INTEGER PRIMARY KEY REFERENCES jobs(id),
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )""")
+                connection.execute("ALTER TABLE runs ADD COLUMN trigger TEXT NOT NULL DEFAULT 'manual'")
+                connection.execute("""CREATE TABLE run_sources (
+                    run_id INTEGER NOT NULL REFERENCES runs(id), source TEXT NOT NULL,
+                    status TEXT NOT NULL, added INTEGER NOT NULL DEFAULT 0,
+                    updated INTEGER NOT NULL DEFAULT 0, error TEXT,
+                    PRIMARY KEY (run_id, source)
+                )""")
+                connection.execute("""CREATE TABLE collection_sources (
+                    source TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'article',
+                    enabled INTEGER NOT NULL DEFAULT 1
+                )""")
+                connection.execute("PRAGMA user_version = 4")
     finally:
         connection.close()
 
@@ -72,5 +89,42 @@ def read_board(db_path):
         jobs = connection.execute("SELECT * FROM jobs ORDER BY id DESC").fetchall()
         runs = connection.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 20").fetchall()
         return jobs, runs
+    finally:
+        connection.close()
+
+
+def set_favorite(db_path, job_id, favorite):
+    connection = connect(db_path)
+    try:
+        with connection:
+            if connection.execute("SELECT 1 FROM jobs WHERE id = ?", (job_id,)).fetchone() is None:
+                return False
+            if favorite:
+                connection.execute("INSERT OR IGNORE INTO favorites (job_id) VALUES (?)", (job_id,))
+            else:
+                connection.execute("DELETE FROM favorites WHERE job_id = ?", (job_id,))
+        return True
+    finally:
+        connection.close()
+
+
+def favorite_ids(db_path):
+    connection = connect(db_path)
+    try:
+        return {row[0] for row in connection.execute("SELECT job_id FROM favorites")}
+    finally:
+        connection.close()
+
+
+def recent_run_sources(db_path):
+    connection = connect(db_path)
+    try:
+        result = {}
+        for row in connection.execute(
+            "SELECT * FROM run_sources WHERE run_id IN (SELECT id FROM runs ORDER BY id DESC LIMIT 20)"
+            " ORDER BY run_id DESC, source"
+        ):
+            result.setdefault(row["run_id"], []).append(row)
+        return result
     finally:
         connection.close()

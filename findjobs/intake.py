@@ -29,46 +29,55 @@ def collect_article(database, url):
     url = sources.validate_article_url(url)
     storage.initialize(database)
     with collection_lock(database):
-        article = sources.read_article(url)
-        body = article.get("body") or ""
-        fields = evidence.text_fields(body, url)
-        warnings = []
-        for attachment in islice(dict.fromkeys(article.get("attachments", [])), 5):
-            try:
-                data = sources.fetch(attachment, {urlsplit(url).hostname}, max_bytes=5_000_000)
-                extracted = evidence.attachment_fields(attachment, data)
-                if not extracted:
-                    warnings.append({"url": attachment, "error": "附件没有可识别的字段，待核实"})
-                fields.extend(extracted)
-            except evidence.ATTACHMENT_ERRORS as error:
-                warnings.append({"url": attachment, "error": str(error)})
-        status = "pending" if article["status"] == "pending" or warnings else "read"
-        fresh_fields = list(fields)
-        checked_at = timestamp()
-        with closing(storage.connect(database)) as connection, connection:
-            existing = connection.execute(
-                "SELECT evidence FROM source_articles WHERE url = ?", (url,)
-            ).fetchone()
-            if existing:
-                prior = json.loads(existing["evidence"])["fields"]
-                checked = {(field["url"], field["kind"]) for field in fields}
-                fields.extend(field for field in prior if (field["url"], field["kind"]) not in checked)
-            connection.execute(
-                """INSERT INTO source_articles
-                    (url, title, organization, body, status, error, evidence, checked_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(url) DO UPDATE SET
-                      title = COALESCE(NULLIF(excluded.title, ''), source_articles.title),
-                      organization = COALESCE(NULLIF(excluded.organization, ''), source_articles.organization),
-                      body = COALESCE(NULLIF(excluded.body, ''), source_articles.body),
-                      status = excluded.status, error = excluded.error,
-                      evidence = excluded.evidence, checked_at = excluded.checked_at""",
-                (url, article.get("title") or "", article.get("organization") or "", body,
-                 status, article.get("error"), json.dumps({"fields": fields, "warnings": warnings},
-                                                          ensure_ascii=False), checked_at),
-            )
-            jobs.project(connection, url, fresh_fields, checked_at)
+        status, _, _, _ = read_and_store_article(database, url)
     return status
+
+
+def read_and_store_article(database, url):
+    """Read and project an article while the caller holds the collection lock."""
+    article = sources.read_article(url)
+    body = article.get("body") or ""
+    fields = evidence.text_fields(body, url)
+    warnings = []
+    for attachment in islice(dict.fromkeys(article.get("attachments", [])), 5):
+        try:
+            data = sources.fetch(attachment, {urlsplit(url).hostname}, max_bytes=5_000_000)
+            extracted = evidence.attachment_fields(attachment, data)
+            if not extracted:
+                warnings.append({"url": attachment, "error": "附件没有可识别的字段，待核实"})
+            fields.extend(extracted)
+        except evidence.ATTACHMENT_ERRORS as error:
+            warnings.append({"url": attachment, "error": str(error)})
+    status = "pending" if article["status"] == "pending" or warnings else "read"
+    fresh_fields = list(fields)
+    checked_at = timestamp()
+    with closing(storage.connect(database)) as connection, connection:
+        existing = connection.execute(
+            "SELECT evidence FROM source_articles WHERE url = ?", (url,)
+        ).fetchone()
+        if existing:
+            prior = json.loads(existing["evidence"])["fields"]
+            checked = {(field["url"], field["kind"]) for field in fields}
+            fields.extend(field for field in prior if (field["url"], field["kind"]) not in checked)
+        connection.execute(
+            """INSERT INTO source_articles
+                (url, title, organization, body, status, error, evidence, checked_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(url) DO UPDATE SET
+                  title = COALESCE(NULLIF(excluded.title, ''), source_articles.title),
+                  organization = COALESCE(NULLIF(excluded.organization, ''), source_articles.organization),
+                  body = COALESCE(NULLIF(excluded.body, ''), source_articles.body),
+                  status = excluded.status, error = excluded.error,
+                  evidence = excluded.evidence, checked_at = excluded.checked_at""",
+            (url, article.get("title") or "", article.get("organization") or "", body,
+             status, article.get("error"), json.dumps({"fields": fields, "warnings": warnings},
+                                                      ensure_ascii=False), checked_at),
+        )
+        added, updated = jobs.project(connection, url, fresh_fields, checked_at)
+    errors = [warning["error"] for warning in warnings]
+    if article.get("error"):
+        errors.insert(0, article["error"])
+    return status, added, updated, "；".join(errors) or None
 
 
 def supplement(database, url, body):

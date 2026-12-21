@@ -8,7 +8,7 @@
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\python.exe -m pip install -e .
 .\.venv\Scripts\python.exe -m findjobs.cli collect --fixture tests/fixtures/announcements.json
 .\.venv\Scripts\python.exe -m findjobs.cli serve
 ```
@@ -42,6 +42,18 @@ python -m venv .venv
 ```
 
 在「求职意向」输入自然语言，用「预览识别结果」查看规则解析，再编辑并保存条件。看板把符合条件的岗位排在前面，单位类型按偏好排序，学历或地区缺失的岗位会显示「待核实」。可用「仅看匹配岗位」筛选。
+
+## 看板设置与 Windows 定时采集
+
+「新增」按最近 7 个自然日的首次收录时间分组。「即将截止」包括今天及之后 6 个自然日。「收藏」随岗位保存在 SQLite。可按地区、单位类型、学历和截止日期范围筛选。岗位详情保留原文链接、字段出处和变更历史。
+
+在「设置与采集」启用试点栏目或填写支持的公告及公开公众号文章直链，保存后可立即采集，或登记每天指定本地时间、每隔 1 至 24 小时执行的任务。设置页回读 Windows 中的计划和下次运行时间，展示最近一次全量成功及各来源状态。「停用计划」会阻止后续定时启动。
+
+Windows 计划任务使用当前已登录账户和启动看板时使用的 Python 环境，直接调用独立采集命令。关闭网页与网页服务后仍可执行。计划启用了 Windows 的错过任务补跑选项。也可在命令行手动运行同一采集流程。
+
+```powershell
+.\.venv\Scripts\python.exe -m findjobs.cli run
+```
 
 ## 验证
 

@@ -5,8 +5,9 @@ from urllib.parse import urlencode
 
 from flask import Flask, abort, redirect, render_template, request, session, url_for
 
-from .. import intake, intent, jobs, sources, storage
+from .. import board, intake, intent, jobs, sources, storage
 from ..collector import CollectionBusy
+from .settings import register_settings
 
 
 def create_app(database):
@@ -19,6 +20,8 @@ def create_app(database):
     def require_local_host():
         if request.host.split(":")[0] not in {"localhost", "127.0.0.1"}:
             abort(400)
+        if request.method == "GET" and "source_token" not in session:
+            session["source_token"] = secrets.token_urlsafe(32)
 
     def validate_form():
         if not hmac.compare_digest(request.form.get("token", "").encode(),
@@ -30,22 +33,29 @@ def create_app(database):
         rows, runs = storage.read_board(database)
         _, criteria = intent.read(database)
         fields = jobs.read_job_fields(database)
-        ranked = []
-        for row in rows:
-            result, score, reasons = intent.match(row, fields.get(row["id"], {}), criteria)
-            ranked.append({"job": row, "result": result, "score": score, "reasons": reasons})
-        order = {"匹配": 0, "待核实": 1, "不匹配": 2, "未设置": 0}
-        ranked.sort(key=lambda entry: (order[entry["result"]], -entry["score"]))
-        if request.args.get("match") == "yes":
-            ranked = [entry for entry in ranked if entry["result"] == "匹配"]
-        return render_template("index.html", jobs=ranked, runs=runs, profile_active=any(criteria.values()))
+        ranked = board.entries(database, rows, fields, criteria, request.args)
+        return render_template("index.html", jobs=ranked, runs=runs,
+                               run_sources=storage.recent_run_sources(database),
+                               profile_active=any(criteria.values()))
 
     @app.get("/jobs/<int:job_id>")
     def job_detail(job_id):
         detail = jobs.read_details(database, job_id)
         if detail is None:
             abort(404)
-        return render_template("job.html", detail=detail)
+        return render_template("job.html", detail=detail, favorite=job_id in storage.favorite_ids(database))
+
+    @app.post("/jobs/<int:job_id>/favorite")
+    def favorite_job(job_id):
+        validate_form()
+        action = request.form.get("action")
+        if action not in {"add", "remove"}:
+            abort(400)
+        if not storage.set_favorite(database, job_id, action == "add"):
+            abort(404)
+        if request.form.get("return_to") == "detail":
+            return redirect(url_for("job_detail", job_id=job_id), code=303)
+        return redirect(url_for("index"), code=303)
 
     @app.route("/intent", methods=["GET", "POST"])
     def intent_page():
@@ -111,4 +121,5 @@ def create_app(database):
         return render_template("sources.html", articles=intake.read_articles(database),
                                candidates=candidates, error=error, search_url=search_url)
 
+    register_settings(app, database, validate_form)
     return app

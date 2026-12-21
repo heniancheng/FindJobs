@@ -6,7 +6,7 @@
 
 | ID | Title | Type | Priority | Status | Dependencies | Plan | Created | Updated | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T001 | 实现第一版个人求职看板 | Feature | P1 | In Progress | — | [详细实施计划](docs/plans/T001-personal-job-board.md) | 2026-12-21 | 2026-12-21 | 岗位拆分、跨来源归并、变更记录和意向匹配已通过样本验证。完整看板和定时调度待实施。 |
+| T001 | 实现第一版个人求职看板 | Feature | P1 | Done | — | [详细实施计划](docs/plans/T001-personal-job-board.md) | 2026-12-21 | 2026-12-21 | 看板、收藏、设置和 Windows 调度已实现。用户确认网页服务关闭后的定时采集成功，人工验收通过。 |
 
 ## 类型
 

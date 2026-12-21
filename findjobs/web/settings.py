@@ -1,0 +1,69 @@
+"""Settings and collection history for the local board."""
+import secrets
+import sqlite3
+from datetime import datetime
+
+from flask import abort, flash, redirect, render_template, request, session, url_for
+
+from .. import collection, scheduler, sources
+
+
+def local_time(value):
+    if value:
+        return datetime.fromisoformat(value).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    return "暂无记录"
+
+
+def register_settings(app, database, validate_form):
+    app.add_template_filter(local_time)
+
+    @app.route("/settings", methods=["GET", "POST"])
+    def settings_page():
+        session.setdefault("source_token", secrets.token_urlsafe(32))
+        if request.method == "POST":
+            validate_form()
+            action = request.form.get("action")
+            try:
+                if action == "sources":
+                    collection.save_sources(database, request.form.getlist("listings"),
+                                            request.form.get("articles", ""))
+                    flash("已保存采集来源")
+                elif action == "save":
+                    if not any(row["enabled"] for row in collection.configured_sources(database)):
+                        raise ValueError("请先保存至少一个启用的采集来源")
+                    scheduler.task(database, "save", request.form.get("mode"),
+                                   request.form.get("time"), request.form.get("hours"))
+                    flash("已登记 Windows 计划任务")
+                elif action == "disable":
+                    scheduler.task(database, "disable")
+                    flash("已停用 Windows 计划任务")
+                elif action == "run":
+                    if not any(row["enabled"] for row in collection.configured_sources(database)):
+                        raise ValueError("请先保存至少一个启用的采集来源")
+                    scheduler.run_now(database)
+                    flash("已请求后台采集，稍后刷新查看运行结果。已有采集运行时，本次请求会退出。")
+                else:
+                    abort(400)
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                flash(str(exc), "error")
+            return redirect(url_for("settings_page"), code=303)
+
+        plan, scheduler_error = {}, None
+        try:
+            plan = scheduler.task(database)
+        except OSError as exc:
+            scheduler_error = str(exc)
+        configured = collection.configured_sources(database)
+        latest, success, history = collection.history(database)
+        start = plan.get("start") or ""
+        interval = plan.get("interval") or ""
+        return render_template(
+            "settings.html", plan=plan, scheduler_error=scheduler_error,
+            daily_time=start[11:16] or "09:00",
+            hours=interval[2:-1] if interval.startswith("PT") and interval[2:-1].isdigit()
+            and interval.endswith("H") else "4",
+            listings=sources.LISTINGS, enabled={row["source"] for row in configured if row["enabled"]},
+            articles="\n".join(row["source"] for row in configured if row["kind"] == "article"),
+            latest=latest, success=success, history=history, local_time=local_time,
+            statuses={"running": "进行中", "success": "成功", "failed": "失败", "partial": "部分成功"},
+        )

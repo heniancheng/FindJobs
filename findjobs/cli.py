@@ -3,7 +3,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import collector, intake, jobs, sources
+from . import collection, collector, intake, jobs, sources
 from .web import create_app
 
 
@@ -15,6 +15,8 @@ def main(argv=None):
     serve.add_argument("--port", type=int, default=5000)
     collect = commands.add_parser("collect", help="采集本地结构化公告样本")
     collect.add_argument("--fixture", type=Path, required=True)
+    run = commands.add_parser("run", help="采集设置中启用的招聘来源")
+    run.add_argument("--trigger", choices=("manual", "scheduled"), default="manual")
     scan = commands.add_parser("scan", help="采集试点招聘栏目及搜索补充")
     scan.add_argument("--keyword", default="")
     scan.add_argument("--search", action="store_true", help="用公开搜索补充栏目结果")
@@ -42,7 +44,10 @@ def main(argv=None):
                 pending += state == "pending"
                 print(f"{'待核实' if state == 'pending' else '已读取'} {url}")
             return 1 if pending == len(urls) else 0
-        result = collector.collect(database, args.fixture.resolve())
+        if args.command == "run":
+            result = collection.collect(database, args.trigger)
+        else:
+            result = collector.collect(database, args.fixture.resolve())
     except collector.CollectionBusy:
         print("已有采集任务正在运行。", file=sys.stderr)
         return 2
@@ -50,7 +55,7 @@ def main(argv=None):
         print(f"无法启动：{error}", file=sys.stderr)
         return 1
     if result["status"] != "success":
-        print(f"采集失败：{result['error']}", file=sys.stderr)
+        print(result["error"], file=sys.stderr)
         return 1
     print(f"采集成功，新增 {result['added']}，更新 {result['updated']}。")
     return 0

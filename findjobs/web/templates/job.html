@@ -16,15 +16,29 @@
 <main>
   <a href="{{ url_for('index') }}">返回求职看板</a>
   <h1>{{ detail.job.title }}</h1>
-  <p>{{ detail.job.organization }} · {{ detail.job.location or "未公布" }}</p>
+  <p>{{ detail.job.organization or "未公布" }} · {{ detail.job.location or "未公布" }}</p>
+  <form method="post" action="{{ url_for('favorite_job', job_id=detail.job.id) }}">
+    <input type="hidden" name="token" value="{{ session.source_token }}">
+    <input type="hidden" name="return_to" value="detail">
+    <button name="action" value="{{ 'remove' if favorite else 'add' }}">{{ '取消收藏' if favorite else '收藏' }}</button>
+  </form>
   {% if detail.changes %}<p>报名信息已更新</p>{% endif %}
   <section>
-    <h2>报名信息</h2>
+    <h2>岗位及报名信息</h2>
     <dl>
-    {% for name, value in detail.fields.items() %}
+    {% for name in ['岗位名称', '单位名称', '单位类型', '工作地点', '学历', '专业', '年龄', '工作经验', '资格证书', '报名条件', '薪资待遇', '用工形式', '报名截止时间', '报名入口', '报名邮箱', '报名材料', '申请步骤'] %}
+      {% set value = detail.fields.get(name, detail.job.get({'岗位名称': 'title', '单位名称': 'organization', '工作地点': 'location'}.get(name)) or detail.missing) %}
       <dt>{{ name }}</dt>
       {% set proof = detail.evidence.get(name) %}
-      <dd>{{ value }}{% if proof %} · <a href="{{ proof.url }}">{{ proof.kind }} · {{ proof.locator }}</a>{% endif %}</dd>
+      <dd>{% if name == '报名入口' and (value.startswith('https://') or value.startswith('http://')) %}
+        <a href="{{ value }}">{{ value }}</a>
+        {% elif name == '报名邮箱' and '@' in value %}
+        <a href="mailto:{{ value }}">{{ value }}</a>
+        {% else %}{{ value }}{% endif %}
+        {% if proof %} · <a href="{{ proof.url }}">{{ proof.kind }} · {{ proof.locator }}</a>{% endif %}</dd>
+    {% endfor %}
+    {% for name, value in detail.fields.items() if name not in ['岗位名称', '单位名称', '单位类型', '工作地点', '学历', '专业', '年龄', '工作经验', '资格证书', '报名条件', '薪资待遇', '用工形式', '报名截止时间', '报名入口', '报名邮箱', '报名材料', '申请步骤'] %}
+      <dt>{{ name }}</dt><dd>{{ value }}</dd>
     {% endfor %}
     </dl>
   </section>
@@ -32,7 +46,7 @@
     <h2>公告来源</h2>
     <ul>
     {% for source in detail.sources %}
-      <li><a href="{{ source.url }}">{{ source.title or source.url }}</a></li>
+      <li><a href="{{ source.url }}">{{ source.title or source.url }}</a> · {{ '待核实' if source.status == 'pending' else '已读取' }} · 核查于 {{ source.checked_at | local_time }}</li>
     {% else %}
       <li><a href="{{ detail.job.source_url }}">查看公告</a></li>
     {% endfor %}
@@ -44,7 +58,7 @@
     <ul>
       {% for change in detail.changes %}
       <li>{{ change.field }}：{{ change.old_value }} → {{ change.new_value }}
-        · <a href="{{ change.source_url }}">变更来源</a> · {{ change.changed_at }}（UTC）</li>
+        · <a href="{{ change.source_url }}">变更来源</a> · {{ change.changed_at | local_time }}</li>
       {% endfor %}
     </ul>
     {% else %}
