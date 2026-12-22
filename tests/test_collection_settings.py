@@ -8,6 +8,24 @@ from findjobs.web import create_app
 
 
 class CollectionSettingsTest(unittest.TestCase):
+    def test_run_status_reflects_latest_history_without_reloading_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            client = create_app(Path(directory) / "jobs.sqlite").test_client()
+            running = {"started_at": "2026-12-22T12:47:12+00:00", "trigger": "manual",
+                       "status": "running", "added": 0, "updated": 0, "error": None}
+            finished = dict(running, status="success", added=15)
+            source = dict(finished, source="https://example.org/", last_success=finished["started_at"])
+            with patch("findjobs.collection.history", side_effect=[
+                (running, None, []), (finished, finished["started_at"], [source])
+            ]):
+                initial = client.get("/settings").get_data(as_text=True)
+                self.assertIn("进行中", initial)
+                response = client.get("/settings/run-status")
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertIn("成功", response.get_data(as_text=True))
+            self.assertIn("新增 15", response.get_data(as_text=True))
+            self.assertIn("https://example.org/", response.get_data(as_text=True))
+
     def test_settings_render_without_waiting_for_schedule(self):
         with tempfile.TemporaryDirectory() as directory:
             client = create_app(Path(directory) / "jobs.sqlite").test_client()

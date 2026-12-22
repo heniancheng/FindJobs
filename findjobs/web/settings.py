@@ -16,6 +16,13 @@ def local_time(value):
 
 def register_settings(app, database, validate_form):
     app.add_template_filter(local_time)
+    statuses = {"running": "进行中", "success": "成功", "failed": "失败",
+                "partial": "部分成功", "interrupted": "中断"}
+
+    def run_status_context():
+        latest, success, history = collection.history(database)
+        return dict(latest=latest, success=success, history=history,
+                    local_time=local_time, statuses=statuses)
 
     @app.route("/settings", methods=["GET", "POST"])
     def settings_page():
@@ -43,7 +50,7 @@ def register_settings(app, database, validate_form):
                     if not any(row["enabled"] for row in collection.configured_sources(database)):
                         raise ValueError("请先保存至少一个启用的采集来源")
                     scheduler.run_now(database)
-                    flash("已请求后台采集，稍后刷新查看运行结果。已有采集运行时，本次请求会退出。")
+                    flash("已请求后台采集，运行状态将自动更新。已有采集运行时，本次请求会退出。")
                 else:
                     abort(400)
             except OSError as exc:
@@ -54,15 +61,19 @@ def register_settings(app, database, validate_form):
             return redirect(url_for("settings_page"), code=303)
 
         configured = collection.configured_sources(database)
-        latest, success, history = collection.history(database)
         return render_template(
             "settings.html",
             listings=sources.LISTINGS, enabled={row["source"] for row in configured if row["enabled"]},
             ningbo_root=nbzhaokao.ROOT, ningbo_keywords=collection.ningbo_keywords(database),
             articles="\n".join(row["source"] for row in configured if row["kind"] == "article"),
-            latest=latest, success=success, history=history, local_time=local_time,
-            statuses={"running": "进行中", "success": "成功", "failed": "失败", "partial": "部分成功"},
+            **run_status_context(),
         )
+
+    @app.get("/settings/run-status")
+    def run_status():
+        response = app.make_response(render_template("_run_status.html", **run_status_context()))
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/settings/schedule")
     def schedule_status():

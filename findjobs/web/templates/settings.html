@@ -52,22 +52,37 @@
 </section>
 <section>
   <h2>运行状态</h2>
-  {% if latest %}
-  <p>最近一次尝试 {{ local_time(latest.started_at) }} · {{ '定时' if latest.trigger == 'scheduled' else '手动' }} · {{ statuses[latest.status] }} · 新增 {{ latest.added }}，更新 {{ latest.updated }}{% if latest.error %} · {{ latest.error }}{% endif %}</p>
-  {% endif %}
-  <p>最近一次全量成功 {{ local_time(success) }}</p>
-  <ul>
-    {% for item in history %}
-    <li>
-      <a href="{{ item.source }}">{{ item.source }}</a>
-      · {{ statuses[item.status] }} · 新增 {{ item.added }}，更新 {{ item.updated }}
-      <div>最近尝试 {{ local_time(item.started_at) }} · 最近成功 {{ local_time(item.last_success) }}</div>
-      {% if item.error %}<pre>{{ item.error }}</pre>{% endif %}
-    </li>
-    {% else %}<li>暂无来源运行记录</li>{% endfor %}
-  </ul>
+  <div id="run-status" aria-live="polite">{% include '_run_status.html' %}</div>
+  <p id="run-status-error" class="error" hidden>运行状态读取失败，正在重试。</p>
 </section>
 <script>
+  (function watchRunStatus() {
+    const status = document.getElementById('run-status');
+    const error = document.getElementById('run-status-error');
+    let previous;
+    let pending = false;
+    async function refresh() {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        const response = await fetch({{ url_for('run_status') | tojson }}, {cache: 'no-store'});
+        if (!response.ok) throw new Error('Status request failed');
+        const content = await response.text();
+        if (content !== previous) {
+          status.innerHTML = content;
+          previous = content;
+        }
+        error.hidden = true;
+      } catch (failure) {
+        error.hidden = false;
+      } finally {
+        pending = false;
+      }
+    }
+    refresh();
+    setInterval(refresh, 3000);
+    document.addEventListener('visibilitychange', refresh);
+  })();
   (async function loadSchedule() {
     const status = document.getElementById('schedule-status');
     const fields = document.getElementById('schedule-fields');
