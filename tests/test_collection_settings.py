@@ -3,11 +3,60 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from findjobs import collection, sources, storage
+from findjobs import collection, scheduler, sources, storage
 from findjobs.web import create_app
 
 
 class CollectionSettingsTest(unittest.TestCase):
+    def test_settings_render_without_waiting_for_schedule(self):
+        with tempfile.TemporaryDirectory() as directory:
+            client = create_app(Path(directory) / "jobs.sqlite").test_client()
+            with patch("findjobs.scheduler.task", side_effect=AssertionError("unexpected query")):
+                response = client.get("/settings")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("采集来源", response.get_data(as_text=True))
+            self.assertIn("立即采集", response.get_data(as_text=True))
+            self.assertIn("/settings/schedule", response.get_data(as_text=True))
+
+    def test_schedule_status_and_errors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            client = create_app(Path(directory) / "jobs.sqlite").test_client()
+            with patch("findjobs.scheduler.task", return_value={}):
+                response = client.get("/settings/schedule")
+                self.assertFalse(response.json["registered"])
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            with patch("findjobs.scheduler.task", return_value={
+                "enabled": True, "type": 1, "start": "2026-12-22T09:30:00",
+                "interval": "PT6H", "next": "2026-12-22 15:30:00",
+            }):
+                response = client.get("/settings/schedule")
+                self.assertTrue(response.json["enabled"])
+                self.assertEqual(response.json["mode"], "interval")
+                self.assertEqual(response.json["time"], "09:30")
+                self.assertEqual(response.json["hours"], "6")
+                self.assertEqual(response.json["next"], "2026-12-22 15:30:00")
+            with patch("findjobs.scheduler.task", side_effect=OSError("#< CLIXML E_ACCESSDENIED <Obj>")):
+                response = client.get("/settings/schedule")
+                self.assertEqual(response.status_code, 503)
+                self.assertIn("权限不足", response.json["error"])
+                self.assertNotIn("CLIXML", response.get_data(as_text=True))
+
+    def test_schedule_errors_are_sanitized(self):
+        for raw in ("#< CLIXML HRESULT 0x80070005", "E_ACCESSDENIED", "Access is denied"):
+            self.assertIsInstance(scheduler.task_error(raw), scheduler.TaskAccessDenied)
+        self.assertNotIn("CLIXML", str(scheduler.task_error("#< CLIXML unknown failure")))
+        self.assertIn("核对实际计划", str(scheduler.task_error("连接 Windows 任务计划程序超时")))
+        with tempfile.TemporaryDirectory() as directory:
+            client = create_app(Path(directory) / "jobs.sqlite").test_client()
+            client.get("/settings")
+            with client.session_transaction() as session:
+                token = session["source_token"]
+            with patch("findjobs.scheduler.task", side_effect=OSError("#< CLIXML E_ACCESSDENIED")):
+                response = client.post("/settings", data={"action": "disable", "token": token},
+                                       follow_redirects=True)
+                self.assertIn("权限不足", response.get_data(as_text=True))
+                self.assertNotIn("CLIXML", response.get_data(as_text=True))
+
     def test_ningbo_settings_and_scheduled_discovery(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "jobs.sqlite"

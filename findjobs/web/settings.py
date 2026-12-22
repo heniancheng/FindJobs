@@ -3,7 +3,7 @@ import secrets
 import sqlite3
 from datetime import datetime
 
-from flask import abort, flash, redirect, render_template, request, session, url_for
+from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
 
 from .. import collection, nbzhaokao, scheduler, sources
 
@@ -46,27 +46,37 @@ def register_settings(app, database, validate_form):
                     flash("已请求后台采集，稍后刷新查看运行结果。已有采集运行时，本次请求会退出。")
                 else:
                     abort(400)
-            except (OSError, ValueError, sqlite3.Error) as exc:
+            except OSError as exc:
+                message = scheduler.task_error(exc) if action in {"save", "disable"} else exc
+                flash(str(message), "error")
+            except (ValueError, sqlite3.Error) as exc:
                 flash(str(exc), "error")
             return redirect(url_for("settings_page"), code=303)
 
-        plan, scheduler_error = {}, None
-        try:
-            plan = scheduler.task(database)
-        except OSError as exc:
-            scheduler_error = str(exc)
         configured = collection.configured_sources(database)
         latest, success, history = collection.history(database)
-        start = plan.get("start") or ""
-        interval = plan.get("interval") or ""
         return render_template(
-            "settings.html", plan=plan, scheduler_error=scheduler_error,
-            daily_time=start[11:16] or "09:00",
-            hours=interval[2:-1] if interval.startswith("PT") and interval[2:-1].isdigit()
-            and interval.endswith("H") else "4",
+            "settings.html",
             listings=sources.LISTINGS, enabled={row["source"] for row in configured if row["enabled"]},
             ningbo_root=nbzhaokao.ROOT, ningbo_keywords=collection.ningbo_keywords(database),
             articles="\n".join(row["source"] for row in configured if row["kind"] == "article"),
             latest=latest, success=success, history=history, local_time=local_time,
             statuses={"running": "进行中", "success": "成功", "failed": "失败", "partial": "部分成功"},
         )
+
+    @app.get("/settings/schedule")
+    def schedule_status():
+        try:
+            plan = scheduler.task(database)
+        except OSError as exc:
+            return jsonify(error=str(scheduler.task_error(exc))), 503
+        start = plan.get("start") or ""
+        interval = plan.get("interval") or ""
+        hours = interval[2:-1] if interval.startswith("PT") and interval.endswith("H") else ""
+        response = jsonify(
+            registered=bool(plan), enabled=bool(plan.get("enabled")), next=plan.get("next"),
+            mode="interval" if plan.get("type") == 1 else "daily",
+            time=start[11:16] or "09:00", hours=hours if hours.isdigit() else "4",
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response

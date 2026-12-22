@@ -10,6 +10,24 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 
+class TaskAccessDenied(OSError):
+    pass
+
+
+def task_error(message):
+    text = str(message).casefold()
+    if isinstance(message, TaskAccessDenied):
+        return message
+    if getattr(message, "winerror", None) == 5 or any(
+        marker in text for marker in ("0x80070005", "-2147024891", "2147942405", "e_accessdenied",
+                                      "access is denied", "access denied", "访问被拒绝", "拒绝访问")
+    ):
+        return TaskAccessDenied("Windows 计划任务访问权限不足。")
+    if "超时" in text or "timed out" in text:
+        return OSError("连接 Windows 任务计划程序超时，请刷新核对实际计划。")
+    return OSError("无法访问 Windows 计划任务，请稍后重试。")
+
+
 _SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -121,7 +139,7 @@ def task(database, operation="read", mode=None, time=None, hours=None):
     powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     try:
         result = subprocess.run(
-            [str(powershell), "-NoProfile", "-NonInteractive", "-EncodedCommand", script],
+            [str(powershell), "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-EncodedCommand", script],
             env={**os.environ, "FINDJOBS_TASK_OPTIONS": json.dumps(options)},
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=25, creationflags=subprocess.CREATE_NO_WINDOW,
@@ -129,7 +147,7 @@ def task(database, operation="read", mode=None, time=None, hours=None):
     except subprocess.TimeoutExpired as exc:
         raise OSError("连接 Windows 任务计划程序超时，请刷新核对实际计划。") from exc
     if result.returncode:
-        raise OSError(result.stderr.strip() or f"任务计划程序返回错误 {result.returncode}")
+        raise task_error(result.stderr or result.stdout)
     try:
         return json.loads(result.stdout)
     except ValueError as exc:

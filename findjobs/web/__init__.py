@@ -10,6 +10,16 @@ from ..collector import CollectionBusy
 from .settings import register_settings
 
 
+BOARD_VIEWS = {"all": "全部", "new": "新增", "closing": "即将截止", "favorite": "收藏"}
+BOARD_FILTER_FIELDS = ("location", "organization_type", "degree", "deadline_from", "deadline_to", "match")
+
+
+def board_query(values):
+    view = values.get("view")
+    filters = {field: values[field] for field in BOARD_FILTER_FIELDS if values.get(field)}
+    return view if view in BOARD_VIEWS else "all", filters
+
+
 def create_app(database):
     storage.initialize(database)
     app = Flask(__name__)
@@ -33,8 +43,12 @@ def create_app(database):
         rows, runs = storage.read_board(database)
         _, criteria = intent.read(database)
         fields = jobs.read_job_fields(database)
-        ranked = board.entries(database, rows, fields, criteria, request.args)
-        return render_template("index.html", jobs=ranked, runs=runs,
+        active_view, filters = board_query(request.args)
+        ranked = board.entries(database, rows, fields, criteria, filters)
+        visible_jobs = ranked if active_view == "all" else [entry for entry in ranked if entry[active_view]]
+        return render_template("index.html", jobs=visible_jobs, runs=runs,
+                               views=BOARD_VIEWS, active_view=active_view, filters=filters,
+                               has_any_jobs=bool(rows),
                                run_sources=storage.recent_run_sources(database),
                                profile_active=any(criteria.values()))
 
@@ -55,7 +69,10 @@ def create_app(database):
             abort(404)
         if request.form.get("return_to") == "detail":
             return redirect(url_for("job_detail", job_id=job_id), code=303)
-        return redirect(url_for("index"), code=303)
+        view, filters = board_query(request.form)
+        if view != "all":
+            filters["view"] = view
+        return redirect(url_for("index", **filters), code=303)
 
     @app.route("/intent", methods=["GET", "POST"])
     def intent_page():

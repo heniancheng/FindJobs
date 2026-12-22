@@ -32,18 +32,21 @@
 </section>
 <section>
   <h2>Windows 计划任务</h2>
-  {% if scheduler_error %}<p class="error">读取计划失败。{{ scheduler_error }}</p>
-  {% elif plan %}<p>{{ '已启用' if plan.enabled else '已停用' }}{% if plan.next %} · 下次运行 {{ plan.next }}{% endif %}</p>
-  {% else %}<p>尚未登记计划任务</p>{% endif %}
+  <p id="schedule-status" role="status">正在读取计划任务…</p>
   <p>使用当前 Windows 用户运行。保持登录即可在关闭网页和网页服务后采集。</p>
-  <form method="post">
+  <form method="post" id="schedule-form">
     <input type="hidden" name="token" value="{{ session.source_token }}">
-    <label><input type="radio" name="mode" value="daily" {% if plan.type != 1 %}checked{% endif %}> 每天执行</label>
-    <label>本地时间 <input type="time" name="time" value="{{ daily_time }}"></label>
-    <label><input type="radio" name="mode" value="interval" {% if plan.type == 1 %}checked{% endif %}> 按间隔执行</label>
-    <label>间隔小时数 <input type="number" name="hours" min="1" max="24" value="{{ hours }}"></label>
+    <fieldset disabled id="schedule-fields">
+    <label><input type="radio" name="mode" value="daily" checked> 每天执行</label>
+    <label>本地时间 <input type="time" name="time" value="09:00"></label>
+    <label><input type="radio" name="mode" value="interval"> 按间隔执行</label>
+    <label>间隔小时数 <input type="number" name="hours" min="1" max="24" value="4"></label>
     <button name="action" value="save">登记或更新计划</button>
     <button name="action" value="disable" formnovalidate>停用计划</button>
+    </fieldset>
+  </form>
+  <form method="post">
+    <input type="hidden" name="token" value="{{ session.source_token }}">
     <button name="action" value="run" formnovalidate>立即采集</button>
   </form>
 </section>
@@ -64,5 +67,32 @@
     {% else %}<li>暂无来源运行记录</li>{% endfor %}
   </ul>
 </section>
+<script>
+  (async function loadSchedule() {
+    const status = document.getElementById('schedule-status');
+    const fields = document.getElementById('schedule-fields');
+    const form = document.getElementById('schedule-form');
+    try {
+      const response = await fetch({{ url_for('schedule_status') | tojson }}, {cache: 'no-store'});
+      const plan = await response.json();
+      if (!response.ok) {
+        status.textContent = plan.error || '无法读取计划任务。';
+        status.className = 'error';
+        return;
+      }
+      status.textContent = plan.registered
+        ? (plan.enabled ? '已启用' : '已停用') + (plan.next ? ' · 下次运行 ' + plan.next : '')
+        : '尚未登记计划任务';
+      form.elements.mode.value = plan.mode;
+      form.elements.time.value = plan.time;
+      form.elements.hours.value = plan.hours;
+    } catch (error) {
+      status.textContent = '无法读取计划任务，请刷新重试。';
+      status.className = 'error';
+    } finally {
+      fields.disabled = false;
+    }
+  })();
+</script>
 </body>
 </html>

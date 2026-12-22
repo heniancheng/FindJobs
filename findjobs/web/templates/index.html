@@ -5,77 +5,138 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>求职看板</title>
   <style>
-    body { max-width: 68rem; margin: 0 auto; padding: 2rem 1rem; color: #18312b; background: #f3f7f5; font: 1rem/1.6 system-ui, sans-serif; }
-    section { background: white; border: 1px solid #d4e0da; border-radius: .75rem; padding: 1.25rem; margin: 1rem 0; }
-    h1, h2 { margin: 0 0 .75rem; }
-    h2 { font-size: 1.2rem; }
-    ul { list-style: none; padding: 0; margin: 0; }
-    li { padding: .65rem 0; overflow-wrap: anywhere; }
-    li + li { border-top: 1px solid #d4e0da; }
-    p { margin: .25rem 0; }
-    a { color: #145746; }
-    .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
-    .groups section { margin: 1rem 0; }
-    .filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin: 1rem 0; }
-    label { display: grid; gap: .2rem; }
-    input, button { font: inherit; padding: .3rem .55rem; }
+    * { box-sizing: border-box; }
+    :root { color-scheme: light; font-family: "Microsoft YaHei", system-ui, sans-serif; color: #203d35; background: #f3f6f2; }
+    body { margin: 0; line-height: 1.55; }
+    a { color: #176350; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+    button, input { font: inherit; }
     button { cursor: pointer; }
-    .favorite { display: inline; margin-left: .5rem; }
+    :focus-visible { outline: 3px solid #d18d34; outline-offset: 3px; }
+    .header { background: #183f35; color: #fff; }
+    .header-inner { max-width: 1160px; margin: auto; padding: 2rem 1.5rem 2.2rem; display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: clamp(1.7rem, 3vw, 2.25rem); letter-spacing: .03em; }
+    .main-nav { display: flex; flex-wrap: wrap; gap: .7rem 1.35rem; }
+    .main-nav a { color: #e3efe9; font-size: .9rem; }
+    main { max-width: 1160px; margin: 0 auto; padding: 1.75rem 1.5rem 4rem; }
+    .panel { background: #fff; border: 1px solid #dce7de; border-radius: 14px; box-shadow: 0 6px 24px rgba(31, 68, 49, .04); }
+    .panel-heading { padding: 1.35rem 1.5rem 0; }
+    h2 { margin: 0; font-size: 1.17rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: .3rem 1.75rem; margin-top: 1rem; border-bottom: 1px solid #e4ece5; }
+    .tabs a { padding: .65rem .1rem .75rem; color: #61766b; text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
+    .tabs a[aria-current="page"] { color: #175e49; border-bottom-color: #318267; }
+    .filters { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; padding: 1.2rem 1.5rem 1.35rem; background: #f8faf7; border-bottom: 1px solid #e4ece5; }
+    .filters label:not(.check) { display: grid; gap: .3rem; flex: 1 1 115px; min-width: 0; color: #526c5e; font-size: .8rem; font-weight: 600; }
+    .filters input:not([type="checkbox"]) { width: 100%; min-width: 0; height: 2.5rem; padding: .4rem .55rem; border: 1px solid #c9d8cb; border-radius: 6px; background: white; color: #203d35; }
+    .check { display: flex; align-items: center; gap: .35rem; min-height: 2.5rem; font-size: .85rem; }
+    .filter-actions { display: flex; align-items: center; gap: .85rem; min-height: 2.5rem; font-size: .85rem; }
+    .primary { min-height: 2.5rem; padding: .45rem 1.05rem; border: 1px solid #1d674f; border-radius: 6px; color: white; background: #1d674f; font-weight: 600; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    .job { display: flex; justify-content: space-between; gap: 1.5rem; padding: 1.35rem 1.5rem; overflow-wrap: anywhere; }
+    .job + .job { border-top: 1px solid #e8eee8; }
+    .job-main { min-width: 0; }
+    .job-title { font-size: 1.05rem; font-weight: 700; color: #193c30; text-decoration: none; }
+    .job-title:hover { text-decoration: underline; }
+    .badge { display: inline-block; margin-left: .45rem; padding: .1rem .4rem; border-radius: 4px; color: #956023; background: #fff4df; font-size: .7rem; vertical-align: middle; }
+    .job-meta, .match { margin: .4rem 0 0; color: #697d71; font-size: .88rem; }
+    .job-source { display: inline-block; margin-top: .45rem; font-size: .8rem; }
+    .job-side { flex: 0 0 155px; text-align: right; }
+    .deadline-label { display: block; color: #5e7366; font-size: .74rem; }
+    .deadline { display: block; margin: .15rem 0 .65rem; font-size: .88rem; font-weight: 600; }
+    .favorite button { padding: .35rem .7rem; border: 1px solid #c5d8ca; border-radius: 6px; background: white; color: #236a51; font-size: .8rem; }
+    .favorite button:hover { background: #eef6ef; }
+    .empty { padding: 2.5rem 1.5rem; color: #718277; text-align: center; }
+    .runs { margin-top: 1.25rem; padding: 1.4rem 1.5rem; }
+    .run { padding: 1rem 0; color: #596e61; font-size: .88rem; overflow-wrap: anywhere; }
+    .run + .run { border-top: 1px solid #e8eee8; }
+    .run strong { color: #254e3d; }
+    .run p { margin: .25rem 0; }
+    details { margin-top: .5rem; }
+    summary { cursor: pointer; color: #176350; }
+    details li { padding: .5rem 0 .5rem 1rem; }
+    @media (max-width: 600px) {
+      .header-inner { padding: 1.5rem 1rem; }
+      main { padding: 1rem 1rem 3rem; }
+      .panel-heading { padding: 1.2rem 1rem 0; }
+      .tabs { gap: .2rem 1.1rem; }
+      .filters { padding: 1rem; }
+      .filters label:not(.check) { flex-basis: calc(50% - .8rem); }
+      .job { display: block; padding: 1.2rem 1rem; }
+      .job-side { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .9rem; text-align: left; }
+      .deadline { margin: 0; }
+      .runs { padding: 1.2rem 1rem; }
+    }
   </style>
 </head>
 <body>
-<main>
-  <h1>求职看板</h1>
-  <nav><a href="{{ url_for('intent_page') }}">求职意向</a> · <a href="{{ url_for('source_page') }}">招聘来源与正文补录</a> · <a href="{{ url_for('settings_page') }}">设置与采集</a></nav>
-  {% macro job_list(entries) %}
-    <ul>
-    {% for entry in entries %}
-      {% set job = entry.job %}
-      <li>
-        <strong><a href="{{ url_for('job_detail', job_id=job.id) }}">{{ job.title }}</a></strong>
-        {% if entry.changed %}<span>已更新</span>{% endif %}
-        <form class="favorite" method="post" action="{{ url_for('favorite_job', job_id=job.id) }}">
-          <input type="hidden" name="token" value="{{ session.source_token }}">
-          <button name="action" value="{{ 'remove' if entry.favorite else 'add' }}">{{ '取消收藏' if entry.favorite else '收藏' }}</button>
-        </form>
-        <p>{{ job.organization or '未公布' }} · {{ job.location or '未公布' }} · 截止 {{ entry.fields.get('报名截止时间', '未公布') }}</p>
-        {% if job.source_url.startswith('https://') or job.source_url.startswith('http://') %}
-          <a href="{{ job.source_url }}">查看公告</a>
-        {% endif %}
-        {% if profile_active %}<p>{{ entry.result }}{% if entry.reasons %} · {{ entry.reasons | join('、') }}{% endif %}</p>{% endif %}
-      </li>
-    {% else %}
-      <li>暂无岗位。</li>
-    {% endfor %}
-    </ul>
-  {% endmacro %}
-  <div class="groups">
-    {% for title, key in [('新增', 'new'), ('即将截止', 'closing'), ('收藏', 'favorite')] %}
-    <section>
-      <h2>{{ title }}</h2>
-      {{ job_list(jobs | selectattr(key) | list) }}
-    </section>
-    {% endfor %}
+<header class="header">
+  <div class="header-inner">
+    <h1>求职看板</h1>
+    <nav class="main-nav" aria-label="管理入口">
+      <a href="{{ url_for('intent_page') }}">求职意向</a>
+      <a href="{{ url_for('source_page') }}">招聘来源与正文补录</a>
+      <a href="{{ url_for('settings_page') }}">设置与采集</a>
+    </nav>
   </div>
-  <section>
-    <h2>已收录岗位</h2>
+</header>
+<main>
+  <section class="panel" aria-labelledby="jobs-heading">
+    <div class="panel-heading">
+      <h2 id="jobs-heading">已收录岗位</h2>
+      <nav class="tabs" aria-label="岗位分类">
+        {% for key, title in views.items() %}
+        <a href="{{ url_for('index', view=key, **filters) }}"{% if active_view == key %} aria-current="page"{% endif %}>{{ title }}</a>
+        {% endfor %}
+      </nav>
+    </div>
     <form class="filters" method="get">
-      <label>地区<input name="location" value="{{ request.args.get('location', '') }}"></label>
-      <label>单位类型<input name="organization_type" value="{{ request.args.get('organization_type', '') }}"></label>
-      <label>学历<input name="degree" value="{{ request.args.get('degree', '') }}"></label>
-      <label>截止起始<input type="date" name="deadline_from" value="{{ request.args.get('deadline_from', '') }}"></label>
-      <label>截止结束<input type="date" name="deadline_to" value="{{ request.args.get('deadline_to', '') }}"></label>
-      {% if profile_active %}<label>仅看匹配<input type="checkbox" name="match" value="yes" {% if request.args.get('match') == 'yes' %}checked{% endif %}></label>{% endif %}
-      <button>筛选</button><a href="{{ url_for('index') }}">清除筛选</a>
+      <input type="hidden" name="view" value="{{ active_view }}">
+      <label>地区<input name="location" value="{{ filters.get('location', '') }}"></label>
+      <label>单位类型<input name="organization_type" value="{{ filters.get('organization_type', '') }}"></label>
+      <label>学历<input name="degree" value="{{ filters.get('degree', '') }}"></label>
+      <label>截止起始<input type="date" name="deadline_from" value="{{ filters.get('deadline_from', '') }}"></label>
+      <label>截止结束<input type="date" name="deadline_to" value="{{ filters.get('deadline_to', '') }}"></label>
+      {% if profile_active %}<label class="check"><input type="checkbox" name="match" value="yes" {% if filters.get('match') == 'yes' %}checked{% endif %}>仅看匹配</label>{% endif %}
+      <div class="filter-actions"><button class="primary">筛选</button><a href="{{ url_for('index', view=active_view) }}">清除筛选</a></div>
     </form>
-    {{ job_list(jobs) }}
+    <ul>
+      {% for entry in jobs %}
+      {% set job = entry.job %}
+      <li class="job">
+        <div class="job-main">
+          <a class="job-title" href="{{ url_for('job_detail', job_id=job.id) }}">{{ job.title }}</a>{% if entry.changed %}<span class="badge">已更新</span>{% endif %}
+          <p class="job-meta">{{ job.organization or '未公布' }} · {{ job.location or '未公布' }}</p>
+          {% if profile_active %}<p class="match">{{ entry.result }}{% if entry.reasons %} · {{ entry.reasons | join('、') }}{% endif %}</p>{% endif %}
+          {% if job.source_url.startswith('https://') or job.source_url.startswith('http://') %}<a class="job-source" href="{{ job.source_url }}">查看公告</a>{% endif %}
+        </div>
+        <div class="job-side">
+          <div><span class="deadline-label">报名截止</span><span class="deadline">{{ entry.fields.get('报名截止时间', '未公布') or '未公布' }}</span></div>
+          <form class="favorite" method="post" action="{{ url_for('favorite_job', job_id=job.id) }}">
+            <input type="hidden" name="token" value="{{ session.source_token }}">
+            <input type="hidden" name="view" value="{{ active_view }}">
+            {% for name, value in filters.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+            <button name="action" value="{{ 'remove' if entry.favorite else 'add' }}" aria-label="{{ '取消收藏' if entry.favorite else '收藏' }} {{ job.title }}">{{ '取消收藏' if entry.favorite else '收藏' }}</button>
+          </form>
+        </div>
+      </li>
+      {% else %}
+      <li class="empty">
+        {% if has_any_jobs and filters %}
+          暂无符合筛选条件的岗位。<a href="{{ url_for('index', view=active_view) }}">清除筛选</a>
+        {% elif has_any_jobs and active_view != 'all' %}
+          「{{ views[active_view] }}」暂无岗位。
+        {% else %}
+          暂无岗位。
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
   </section>
-  <section>
-    <h2>最近采集</h2>
+  <section class="panel runs" aria-labelledby="runs-heading">
+    <h2 id="runs-heading">最近采集</h2>
     {% set labels = {'success': '成功', 'failed': '失败', 'running': '运行中', 'interrupted': '中断', 'partial': '部分成功'} %}
     <ul>
     {% for run in runs %}
-      <li>
+      <li class="run">
         <strong>{{ labels.get(run.status, run.status) }}</strong> · {{ '定时' if run.trigger == 'scheduled' else '手动' }} · {{ run.started_at | local_time }}
         <p>新增 {{ run.added }} · 更新 {{ run.updated }}</p>
         {% if run.error %}<p>{{ run.error }}</p>{% endif %}
@@ -88,8 +149,7 @@
         </details>
         {% endif %}
       </li>
-    {% else %}
-      <li>暂无采集记录。</li>
+    {% else %}<li class="run">暂无采集记录。</li>
     {% endfor %}
     </ul>
   </section>
